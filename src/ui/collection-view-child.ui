@@ -1,43 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk+" version="3.20"/>
-    <template class="ConnectionsCollectionViewChild" parent="GtkBox">
-      <property name="visible">True</property>
-      <property name="orientation">vertical</property>
-
-      <child>
-        <object class="GtkImage" id="thumbnail">
-          <property name="visible">True</property>
-          <property name="pixel-size">24</property>
-          <property name="halign">fill</property>
-          <property name="margin">10</property>
-          <property name="width-request">180</property>
-          <property name="height-request">134</property>
-          <style>
-            <class name="thumbnail"/>
-          </style>
-        </object>
-      </child>
-
-      <child>
-        <object class="GtkLabel" id="connection_name">
-          <property name="visible">True</property>
-          <property name="width-request">192</property>
-          <property name="max-width-chars">20</property>
-          <property name="justify">center</property>
-          <property name="halign">start</property>
-          <property name="hexpand">True</property>
-          <property name="valign">center</property>
-          <property name="ellipsize">middle</property>
-          <property name="lines">3</property>
-          <property name="wrap">True</property>
-          <property name="wrap-mode">word-char</property>
-          <property name="margin-top">10</property>
-        </object>
-        <packing>
-          <property name="expand">False</property>
-          <property name="fill">True</property>
-        </packing>
-      </child>
-    </template>
-  </interface>
+  <requires lib="gtk" version="4.0"/>
+  <template class="ConnectionsCollectionViewChild" parent="AdwBin">
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="halign">center</property>
+        <child>
+          <object class="GtkImage" id="thumbnail">
+            <property name="pixel-size">24</property>
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">12</property>
+            <property name="margin-bottom">12</property>
+            <property name="width-request">180</property>
+            <property name="height-request">134</property>
+            <style>
+              <class name="thumbnail"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="connection_name">
+            <property name="width-request">192</property>
+            <property name="max-width-chars">20</property>
+            <property name="justify">center</property>
+            <property name="halign">start</property>
+            <property name="hexpand">1</property>
+            <property name="valign">center</property>
+            <property name="ellipsize">middle</property>
+            <property name="lines">3</property>
+            <property name="wrap">1</property>
+            <property name="wrap-mode">word-char</property>
+            <property name="margin-top">12</property>
+          </object>
+        </child>
+      </object>
+    </property>
+    <child>
+      <object class="GtkGestureClick" id="child_click">
+        <property name="button">3</property>
+      </object>
+    </child>
+  </template>
+</interface>

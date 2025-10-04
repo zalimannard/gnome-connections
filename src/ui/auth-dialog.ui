@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <requires lib="libadwaita" version="1.0"/>
+  <template class="ConnectionsAuthDialog" parent="AdwMessageDialog">
+    <property name="heading" translatable="yes">Authenticate</property>
+    <property name="default-response">ok</property>
+    <property name="close-response">cancel</property>
+    <property name="extra-child">
+      <object class="AdwPreferencesGroup">
+        <child>
+          <object class="AdwEntryRow" id="username">
+            <property name="title" translatable="yes">Username</property>
+            <signal name="entry-activated" handler="on_username_entry_activated"/>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPasswordEntryRow" id="password">
+            <property name="title" translatable="yes">Password</property>
+            <signal name="entry-activated" handler="on_password_entry_activated"/>
+          </object>
+        </child>
+      </object>
+    </property>
+    <responses>
+      <response id="cancel" translatable="yes">_Cancel</response>
+      <response id="ok" translatable="yes">_Ok</response>
+    </responses>
+  </template>
+</interface>

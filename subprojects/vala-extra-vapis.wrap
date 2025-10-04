@@ -1,0 +1,5 @@
+[wrap-git]
+url = https://gitlab.gnome.org/GNOME/vala-extra-vapis.git
+revision = f73ba20fa71c1eb75fbe0fdf26690ebd18cc9896
+depth = 1
+patch_directory = vala-extra-vapis

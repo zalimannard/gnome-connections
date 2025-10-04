@@ -22,7 +22,7 @@
 using Config;
 
 namespace Connections {
-    private class Application : Gtk.Application {
+    private class Application : Adw.Application {
         public static Application application;
 
         public ListStore model;
@@ -37,6 +37,9 @@ namespace Connections {
             get { return settings.get_boolean ("first-run"); }
             set { settings.set_boolean ("first-run", value); }
         }
+
+        private Connection pending_connection = null;
+        public string latest_screenshot;
 
         construct {
             application_id = Config.APPLICATION_ID;
@@ -62,47 +65,71 @@ namespace Connections {
             action = new GLib.SimpleAction ("quit", null);
             action.activate.connect (quit_app);
             add_action (action);
+
+            set_accels_for_action("app.help", { "F1" });
+            set_accels_for_action("app.quit", { "<Control>q" });
+            set_accels_for_action("win.toggle-fullscreen", { "F11" });
+            set_accels_for_action("win.toggle-search-mode", { "<Control>f" });
+            set_accels_for_action("win.assistant-popdown", { "<Control>n" });
+
+            action = new GLib.SimpleAction ("undo-delete", null);
+            action.activate.connect (() =>
+            {
+                debug ("Connection deletion cancelled by user. Re-adding to view");
+                var conn = pending_connection;
+                pending_connection = null;
+                if (conn != null)
+                {
+                    Application.application.model.insert (0, conn);
+                }
+            });
+            add_action (action);
+
+            action = new GLib.SimpleAction ("open-screenshot", null);
+            action.activate.connect (() =>
+            {
+                debug ("Opening screenshot file");
+                var launcher = new Gtk.FileLauncher (File.new_for_path (latest_screenshot + ".png"));
+                launcher.launch.begin (main_window, null);
+            });
+            add_action (action);
         }
 
         private void show_help () {
-            try {
-                Gtk.show_uri_on_window (main_window,
-                              "help:gnome-connections",
-                              Gtk.get_current_event_time ());
-            } catch (GLib.Error error) {
-                warning ("Failed to display help: %s", error.message);
-            }
+            var launcher = new Gtk.UriLauncher ("help:gnome-connections");
+            launcher.launch.begin (main_window, null);
         }
 
         private void show_about_dialog () {
-            string[] authors = {
+            string[] developers = {
                 "Felipe Borges <felipeborges@gnome.org>"
             };
-            string[] artists = {
+            string[] designers = {
                 "Jakub Steiner <jsteiner@redhat.com>"
             };
 
-            Gtk.show_about_dialog (main_window,
-                                   "artists", artists,
-                                   "authors", authors,
-                                   "translator-credits", _("translator-credits"),
-                                   "comments", _("A remote desktop client for the GNOME desktop environment"),
-                                   "copyright", "\xc2\xa9 2020 Red Hat, Inc.",
-                                   "license-type", Gtk.License.GPL_3_0,
-                                   "program-name", _("Connections"),
-                                   "wrap-license", true,
-                                   "logo-icon-name", application_id,
-                                   "version", Config.VERSION);
+            var about = new Adw.AboutWindow() {
+              designers = designers,
+              developers = developers,
+              translator_credits = _("translator-credits"),
+              copyright = "\xc2\xa9 2020 Red Hat, Inc.",
+              license_type = Gtk.License.GPL_3_0,
+              application_name = _("Connections"),
+              application_icon = application_id,
+              version = Config.VERSION
+            };
+            about.set_transient_for (Application.application.main_window);
+            about.present ();
         }
 
         public override void startup () {
+            set_resource_base_path ("/org/gnome/Connections/");
             base.startup ();
 
             Environment.set_prgname (application_id);
             Gtk.Window.set_default_icon_name (application_id);
 
-            Hdy.init ();
-            Hdy.StyleManager.get_default ().color_scheme = PREFER_DARK;
+            Adw.StyleManager.get_default ().color_scheme = PREFER_DARK;
         }
 
         public override void activate () {
@@ -163,17 +190,7 @@ namespace Connections {
         }
 
         public void remove_connection (Connection connection) {
-            Notification.OKFunc undo = () => {
-                debug ("Connection deletion cancelled by user. Re-adding to view");
-                model.insert (0, connection);
-            };
-
-            Notification.DismissFunc really_remove = () => {
-                debug ("User did not cancel deletion. Deleting now...");
-                connection.disconnect_it ();
-                connection.delete_auth_credentials.begin ();
-                Database.get_default ().delete_connection (connection);
-            };
+            pending_connection = connection;
 
             for (int i = 0; i < model.get_n_items (); i++) {
                 if ((model.get_item (i) as Connection) == connection) {
@@ -185,10 +202,22 @@ namespace Connections {
 
             var message = _("Connection to “%s” has been deleted").printf (connection.display_name != "" && connection.display_name != null ?
                                                                            connection.display_name : connection.uri);
-            main_window.notifications_bar.display_for_action (message,
-                                                              _("Undo"),
-                                                              (owned) undo,
-                                                              (owned) really_remove);
+
+            var toast = new Adw.Toast(message);
+            toast.set_button_label(_("Undo"));
+            toast.set_action_name("app.undo-delete");
+            toast.dismissed.connect(() =>
+            {
+                var conn = pending_connection;
+                if (conn != null)
+                {
+                    debug ("User did not cancel deletion. Deleting now...");
+                    connection.disconnect_it ();
+                    connection.delete_auth_credentials.begin ();
+                    Database.get_default ().delete_connection (connection);
+                }
+            });
+            main_window.add_toast(toast);
         }
 
         public void load_connections () {

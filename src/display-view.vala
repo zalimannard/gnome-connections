@@ -24,9 +24,10 @@ using Gdk;
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/display-view.ui")]
-    private class DisplayView : Gtk.Box {
+    private class DisplayView : Bin {
+
         [GtkChild]
-        private unowned EventBox event_box;
+        private unowned Gtk.ScrolledWindow scroll_box;
 
         [GtkChild]
         private unowned Stack stack;
@@ -95,7 +96,8 @@ namespace Connections {
                 show_display_id = 0;
             }
 
-            replace_display (connection);
+            this.connection = connection;
+            scroll_box.set_child (connection.widget);
 
             show_display_id = connection.show.connect (show_display);
         }
@@ -143,33 +145,28 @@ namespace Connections {
         private uint size_label_timeout;
         private int width = -1;
         private int height = -1;
-        [GtkCallback]
-        private void on_size_allocate (Gtk.Allocation allocation) {
-            if (width == allocation.width && height == allocation.height) {
+        public override void size_allocate (int width, int height, int baseline) {
+            base.size_allocate (width, height, baseline);
+
+            if (this.width == get_width() && this.height == get_height()) {
                 return;
             }
 
-            width = allocation.width;
-            height = allocation.height;
+            this.width = get_width();
+            this.height = get_height();
 
             // Translators: Showing size of widget as WIDTH×HEIGHT here.
-            size_label.label = _("%d×%d").printf (allocation.width, allocation.height);
+            size_label.label = _("%d×%d").printf (width, height);
+            size_label.visible = true;
 
-            Idle.add (() => {
-                size_label.visible = true;
+            if (size_label_timeout != 0) {
+                Source.remove (size_label_timeout);
+                size_label_timeout = 0;
+            }
 
-                if (size_label_timeout != 0) {
-                    Source.remove (size_label_timeout);
-                    size_label_timeout = 0;
-                }
-
-                size_label_timeout = Timeout.add_seconds (3, () => {
-                    size_label.visible = false;
-                    size_label_timeout = 0;
-
-                    return false;
-                });
-
+            size_label_timeout = Timeout.add_seconds (3, () => {
+                size_label.visible = false;
+                size_label_timeout = 0;
                 return false;
             });
         }
@@ -180,13 +177,47 @@ namespace Connections {
             escape_fullscreen_button.visible = false;
         }
 
-        public override bool motion_notify_event (Gdk.EventMotion event) {
-            if (!Application.application.main_window.fullscreened)
-                return false;
-
-            escape_fullscreen_button.visible = (event.y < 40);
-
-            return base.motion_notify_event (event);
+        public void on_motion (double x, double y) {
+            if (Application.application.main_window.fullscreened)
+              escape_fullscreen_button.visible = (y < 40);
         }
     }
+
+    private class Bin : Gtk.Widget {
+        private Gtk.Widget _child;
+        public Gtk.Widget child { get {
+                return this._child;
+            }
+            set {
+                value.set_parent (this);
+                this._child = value;
+            }
+        }
+
+        public override void measure (Gtk.Orientation orientation, int for_size, out int minimum, out int natural, out int minimum_baseline, out int natural_baseline) {
+            this._child.measure (orientation, for_size, out minimum, out natural, out minimum_baseline, out natural_baseline);
+        }
+
+        private void compute_child_allocation (out Gtk.Allocation allocation) {
+            allocation.x = 0;
+            allocation.x = 0;
+            allocation.width = this.get_width ();
+            allocation.height = this.get_height ();
+        }
+
+        public override void size_allocate (int width, int height, int baseline) {
+            Gtk.Allocation new_allocation;
+            this.compute_child_allocation (out new_allocation);
+            this._child.allocate_size (new_allocation, -1);
+        }
+
+        public override Gtk.SizeRequestMode get_request_mode () {
+            return this._child.get_request_mode ();
+        }
+
+        public override void compute_expand_internal (out bool hexpand_p, out bool vexpand_p) {
+            this._child.compute_expand_internal (out hexpand_p, out vexpand_p);
+        }
+    }
+
 }

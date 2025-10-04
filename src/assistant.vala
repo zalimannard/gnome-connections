@@ -27,11 +27,11 @@ namespace Connections {
         [GtkChild]
         private unowned Gtk.Button create_button; 
         [GtkChild]
-        private unowned Gtk.RadioButton rdp_radio_button;
+        private unowned Gtk.ToggleButton rdp_radio_button;
         [GtkChild]
-        private unowned Gtk.RadioButton vnc_radio_button;
+        private unowned Gtk.ToggleButton vnc_radio_button;
         [GtkChild]
-        private unowned Gtk.RadioButton spice_radio_button;
+        private unowned Gtk.ToggleButton spice_radio_button;
 
         construct {
             spice_radio_button.visible = Config.HAS_SPICE;
@@ -60,12 +60,14 @@ namespace Connections {
             }
 
             debug ("Attempting to add \"%s\"", address);
-            var uri = Xml.URI.parse (address);
-            if (uri == null) {
+            try {
+                var uri = Uri.parse (address, UriFlags.NONE);
+                rdp_radio_button.set_active (uri.get_scheme () == "rdp");
+                vnc_radio_button.set_active (uri.get_scheme () == "vnc");
+                create_button.sensitive = uri.get_host () != null;
+            } catch (GLib.Error e) {
                 create_button.sensitive = false;
-
                 debug ("Address \"%s\" is invalid", address);
-
                 return;
             }
 
@@ -100,13 +102,14 @@ namespace Connections {
 
         [GtkCallback]
         private void on_help_button_clicked () {
-            try {
-                Gtk.show_uri_on_window (Application.application.main_window,
-                                        "help:gnome-connections/connect",
-                                        Gtk.get_current_event_time ());
-            } catch (GLib.Error error) {
-                warning ("Failed to display help: %s", error.message);
-            }
+            var launcher = new Gtk.UriLauncher("help:gnome-connections/connect");
+            launcher.launch.begin (Application.application.main_window, null, (obj, res) => {
+                try {
+                    launcher.launch.end(res);
+                } catch (GLib.Error error) {
+                    warning ("Failed to display help: %s", error.message);
+                }
+            });
         }
     }
 }

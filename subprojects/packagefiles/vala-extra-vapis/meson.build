@@ -1,0 +1,1 @@
+project('vala-extra-vapis')

@@ -21,19 +21,27 @@
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/window.ui")]
-    private class Window : Gtk.ApplicationWindow {
-        [GtkChild]
-        private unowned Topbar topbar;
+    private class Window : Adw.ApplicationWindow {
 
         [GtkChild]
-        private unowned Gtk.Stack stack;
+        private unowned Adw.ToastOverlay toast_overlay;
 
         [GtkChild]
-        private unowned Hdy.StatusPage empty_view;
+        private unowned Adw.NavigationView navigation_view;
 
+        [GtkChild]
+        private unowned Adw.NavigationPage collection_page;
+        [GtkChild]
+        private unowned Gtk.Stack collection_stack;
+        [GtkChild]
+        private unowned Adw.StatusPage empty_view;
         [GtkChild]
         public unowned CollectionView collection_view;
 
+        [GtkChild]
+        private unowned Adw.NavigationPage display_page;
+        [GtkChild]
+        private unowned Adw.HeaderBar display_headerbar;
         [GtkChild]
         private unowned DisplayView display_view;
 
@@ -53,11 +61,37 @@ namespace Connections {
         private uint configure_id;
         private const uint configure_id_timeout = 100;  // 100ms
 
-        public Window (Gtk.Application app) {
+        private weak Connections.Connection connection;
+        private ulong connection_notify_display_name;
+
+        private const GLib.ActionEntry[] action_entries = {
+            {"take_screenshot", take_screenshot_activated},
+            {"fullscreen", fullscreen_activated},
+            {"properties", properties_activated},
+        };
+
+        private const GLib.ActionEntry[] key_input_action_entries = {
+            {"ctrl+alt+backspace", ctrl_alt_backspace_activated},
+            {"ctrl+alt+del", ctrl_alt_del_activated},
+            {"ctrl+alt+f1", ctrl_alt_fn_activated},
+            {"ctrl+alt+f2", ctrl_alt_fn_activated},
+            {"ctrl+alt+f3", ctrl_alt_fn_activated},
+            {"ctrl+alt+f7", ctrl_alt_fn_activated},
+        };
+
+        [GtkChild]
+        public Window (Adw.Application app) {
             Object (application: app);
 
+            var action_group = new GLib.SimpleActionGroup ();
+            action_group.add_action_entries (action_entries, this);
+            this.insert_action_group ("display", action_group);
+
+            var key_input_action_group = new GLib.SimpleActionGroup ();
+            key_input_action_group.add_action_entries (key_input_action_entries, this);
+            this.insert_action_group ("key", key_input_action_group);
+
             empty_view.icon_name = "%s-symbolic".printf (app.application_id);
-            stack.set_visible_child (empty_view);
 
             bind_model (Application.application.model);
             Application.application.model.items_changed.connect (items_changed);
@@ -81,7 +115,7 @@ namespace Connections {
             topbar.search_button.bind_property ("active", collection_view.search_bar, "search_mode_enabled", BindingFlags.BIDIRECTIONAL);
 
             if (app.application_id == "org.gnome.Connections.Devel") {
-                get_style_context ().add_class ("devel");
+                add_css_class ("devel");
             }
 
             /* Restore window size */
@@ -95,15 +129,15 @@ namespace Connections {
             collection_view.bind_model (model);
 
             model.items_changed.connect (() => {
-                topbar.search_button.visible = model.get_n_items () > 0;
+                search_button.visible = model.get_n_items () > 0;
             });
         }
 
         public void items_changed () {
             if (Application.application.model.get_n_items () > 0)
-                stack.set_visible_child (collection_view);
+                collection_stack.set_visible_child (collection_view);
             else
-                stack.set_visible_child (empty_view);
+                collection_stack.set_visible_child (empty_view);
         }
 
         public void open_connection (Connection connection) {
@@ -136,46 +170,91 @@ namespace Connections {
                 debug ("Failed to launch preferences window for %s", connection.uri);
         }
 
-        [GtkCallback]
-        private bool on_key_pressed (Gtk.Widget widget, Gdk.EventKey event) {
-            var default_modifiers = Gtk.accelerator_get_default_mod_mask ();
-
-            if (event.keyval == Gdk.Key.f &&
-                (event.state & default_modifiers) == Gdk.ModifierType.CONTROL_MASK) {
-                collection_view.search_bar.search_mode_enabled = !collection_view.search_bar.search_mode_enabled;
-
-                return true;
-            } else if (event.keyval == Gdk.Key.F11) {
-                fullscreened = !fullscreened;
-
-                return true;
-            } else if (event.keyval == Gdk.Key.q &&
-                       (event.state & default_modifiers) == Gdk.ModifierType.CONTROL_MASK) {
-                Application.application.quit_app ();
-
-                return true;
-            } else if (event.keyval == Gdk.Key.F1) {
-                Application.application.activate_action ("help", null);
-
-                return true;
-            } else if (event.keyval == Gdk.Key.n &&
-                       (event.state & default_modifiers) == Gdk.ModifierType.CONTROL_MASK) {
-                topbar.assistant.popdown ();
-
-                return true;
-            }
-
-            if (stack.visible_child == collection_view)
-                return collection_view.search_bar.handle_event ((Gdk.Event) event);
+        private bool on_close () {
+            if (current_toast != null)
+                current_toast.dismiss ();
 
             return false;
         }
 
-        [GtkCallback]
-        private bool on_delete_event () {
-            notifications_bar.dismiss ();
+        private void show_new_popup () {
+            new_button.popup ();
+        }
 
-            return false;
+        private void properties_activated () {
+            Application.application.main_window.show_preferences_window (connection);
+        }
+
+        private void take_screenshot_activated () {
+            if (connection != null)
+                connection.take_screenshot.begin ();
+        }
+
+        private void fullscreen_activated () {
+            Application.application.main_window.fullscreened =
+                !Application.application.main_window.fullscreened;
+        }
+
+        [GtkCallback]
+        public void disconnect_button_clicked () {
+            connection.disconnect_it ();
+
+            Application.application.main_window.show_collection_view ();
+        }
+
+        private void update_display_title () {
+            display_page.title = connection.get_visible_name ();
+        }
+
+        public void show_display_view (Connection connection) {
+            if (this.connection != connection) {
+                if (this.connection != null) {
+                    this.connection.disconnect (this.connection_notify_display_name);
+                }
+                this.connection = connection;
+                this.connection_notify_display_name = this.connection.notify["display-name"].connect (update_display_title);
+                update_display_title ();
+            }
+
+            if (navigation_view.get_visible_page () != display_page) {
+                navigation_view.push (display_page);
+            }
+        }
+
+        private void ctrl_alt_backspace_activated () {
+            uint[] keyvals = { Gdk.Key.Control_L, Gdk.Key.Alt_L, Gdk.Key.BackSpace };
+
+            send_keys (keyvals);
+        }
+
+        private void ctrl_alt_del_activated () {
+            uint[] keyvals = { Gdk.Key.Control_L, Gdk.Key.Alt_L, Gdk.Key.Delete };
+
+            send_keys (keyvals);
+        }
+
+        private void ctrl_alt_fn_activated (GLib.SimpleAction action) {
+            uint[] keyvals = { Gdk.Key.Control_L, Gdk.Key.Alt_L, 0 };
+
+            if (action.name[action.name.length - 1] == '1')
+                keyvals[2] = Gdk.Key.F1;
+            else if (action.name[action.name.length - 1] == '2')
+                keyvals[2] = Gdk.Key.F2;
+            else if (action.name[action.name.length - 1] == '3')
+                keyvals[3] = Gdk.Key.F3;
+            else if (action.name[action.name.length - 1] == '7')
+                keyvals[2] = Gdk.Key.F7;
+            else {
+                warn_if_reached ();
+
+                return;
+            }
+
+            send_keys (keyvals);
+        }
+
+        private void send_keys (uint[] keyvals) {
+            connection.send_keys (keyvals);
         }
 
         private void save_window_geometry () {
@@ -209,3 +288,4 @@ namespace Connections {
         }
     }
 }
+

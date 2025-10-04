@@ -1,5 +1,6 @@
 *.diff
 *.patch
 *.swp
+.flatpak-builder/
 _build/
 .vscode

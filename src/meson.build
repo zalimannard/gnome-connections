@@ -1,10 +1,12 @@
 connections_sources = [
   'actions-popover.vala', 
   'assistant.vala',
+  'auth-dialog.vala',
   'application.vala',
   'connection.vala',
   'collection-view.vala',
   'collection-view-child.vala',
+  'collection-view-filter.vala',
   'database.vala',
   'display-view.vala',
   'main.vala',
@@ -12,10 +14,8 @@ connections_sources = [
   'dialogs.vala',
   'onboarding-dialog.vala',
   'onboarding-dialog-page.vala',
-  'preferences-widgets.vala',
   'rdp-connection.vala',
   'rdp-preferences-window.vala',
-  'topbar.vala',
   'vnc-connection.vala',
   'vnc-preferences-window.vala',
   'window.vala',
@@ -43,11 +43,11 @@ c_args = [
 vala_args = [
   '--enable-experimental',
   '--disable-since-check',
-  '--target-glib=2.50',
+  '--target-glib=2.66',
+  '--vapidir=/app/share/vala/vapi', # for flatpak
+  '--vapidir=' + meson.project_source_root () / 'subprojects' / 'vala-extra-vapis',
 ]
-
 executable('gnome-connections', connections_sources,
-  include_directories: config_h_dir, 
   vala_args: vala_args,
   c_args: c_args,
   dependencies: connections_deps,

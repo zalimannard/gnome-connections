@@ -129,6 +129,8 @@ namespace Connections {
                 keyfile.set_boolean (connection.uuid, property_name, value.get_boolean ());
             else if (value.type () == typeof (int))
                 keyfile.set_integer (connection.uuid, property_name, value.get_int ());
+            else if (value.type () == typeof (uint))
+                keyfile.set_uint64 (connection.uuid, property_name, value.get_uint ());
             else if (value.type () == typeof (uint64))
                 keyfile.set_uint64 (connection.uuid, property_name, value.get_uint64 ());
             else if (value.type () == typeof (int64))
@@ -188,11 +190,18 @@ namespace Connections {
             return connection;
         }
 
-        public Connection add_connection (string _uri) {
+        public Connection? add_connection (string _uri) {
             Connection? connection = null;
 
-            var uri = Xml.URI.parse (_uri);
-            switch (uri.scheme) {
+            Uri? uri = null;
+            try {
+                uri = Uri.parse (_uri, UriFlags.NONE);
+            } catch (GLib.Error e) {
+                debug ("Invalid uri: %s".printf (e.message));
+                return null;
+            }
+
+            switch (uri.get_scheme ()) {
                 case "vnc":
                     connection = new VncConnection.from_uri (_uri);
                     break;

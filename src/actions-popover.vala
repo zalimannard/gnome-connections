@@ -20,8 +20,8 @@
  */
 
 namespace Connections {
-    private class ActionsPopover : Gtk.Popover {
-        private GLib.SimpleActionGroup action_group;
+    private class ActionsPopover {
+        public GLib.SimpleActionGroup action_group;
         private const GLib.ActionEntry[] action_entries = {
             {"delete", delete_activated},
             {"properties", properties_activated}
@@ -29,26 +29,13 @@ namespace Connections {
 
         private Connections.Connection connection;
 
-        construct {
+        public ActionsPopover() {
             action_group = new GLib.SimpleActionGroup ();
             action_group.add_action_entries (action_entries, this);
-            this.insert_action_group ("connection", action_group);
         }
 
         public void update_for_item (Connection connection) {
             this.connection = connection;
-
-            var menu = new GLib.Menu ();
-
-            var action = action_group.lookup_action ("delete") as GLib.SimpleAction;
-            menu.append (_("Delete"), "connection.delete");
-            action.set_enabled (true);
-
-            action = action_group.lookup_action ("properties") as GLib.SimpleAction;
-            menu.append (_("Properties"), "connection.properties");
-            action.set_enabled (true);
-
-            bind_model (menu, null);
         }
 
         private void delete_activated () {

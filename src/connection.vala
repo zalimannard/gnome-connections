@@ -42,11 +42,14 @@ namespace Connections {
             }
 
             set {
-                var address = Xml.URI.parse (value);
-
-                protocol = address.scheme;
-                host = address.server;
-                port = (address.port != 0) ? address.port : port;
+                try {
+                    var uri = Uri.parse (value, UriFlags.NONE);
+                    protocol = uri.get_scheme ();
+                    host = uri.get_host ();
+                    port = (uri.get_port () > 0) ? uri.get_port () : port;
+                } catch (GLib.Error e) {
+                    debug("Invalid uri: %s".printf (e.message));
+                }
             }
         }
 
@@ -57,7 +60,7 @@ namespace Connections {
 
         public abstract void send_keys (uint[] keys);
 
-        public abstract Gdk.Pixbuf? thumbnail { set; owned get; }
+        public abstract Gdk.Pixbuf? thumbnail { owned get; }
 
         public async void take_screenshot () {
             if (thumbnail == null)
@@ -71,23 +74,15 @@ namespace Connections {
                 var path = Path.build_filename (Environment.get_user_special_dir (GLib.UserDirectory.PICTURES),
                                                 filename);
                 thumbnail.save (path + ".png", "png");
+                Application.application.latest_screenshot = path;
 
-                Notification.OKFunc open = () => {
-                    debug ("Opening screenshot file");
-                    try {
-                        Gtk.show_uri_on_window (Application.application.main_window,
-                                      File.new_for_path (path).get_uri () + ".png",
-                                      Gdk.CURRENT_TIME);
-                    } catch (GLib.Error error) {
-                        warning ("Failed to open screenshot: %s", error.message);
-                    }
-                };
                 var message = _("Screenshot taken");
+
+                var toast = new Adw.Toast(message);
                 // Translators: Open is a verb
-                Application.application.main_window.notifications_bar.display_for_action (message,
-                                                                                          _("Open"),
-                                                                                          (owned) open,
-                                                                                          null);
+                toast.set_button_label(_("Open"));
+                toast.set_action_name("app.open-screenshot");
+                Application.application.main_window.add_toast(toast);
             } catch (GLib.Error error) {
                 warning ("Failed to take screenshot %s", error.message);
             }
@@ -96,10 +91,10 @@ namespace Connections {
         }
 
         private void flash_display () {
-            var style_context = widget.get_parent ().get_style_context ();
-            style_context.add_class ("flash");
+            var widget = widget.get_parent ();
+            widget.add_css_class ("flash");
             Timeout.add (200, () => {
-                style_context.remove_class ("flash");
+                widget.remove_css_class ("flash");
 
                 return false;
             });
@@ -192,7 +187,8 @@ namespace Connections {
         }
 
         protected void on_connection_error_cb (string reason) {
-            Application.application.main_window.notifications_bar.display_for_error (reason);
+            connected = false;
+            Application.application.main_window.add_toast(new Adw.Toast(reason));
             Application.application.main_window.show_collection_view ();
         }
 
@@ -204,7 +200,7 @@ namespace Connections {
 
             var message = _("Authentication failed: %s").printf (reason);
             Application.application.main_window.show_collection_view ();
-            Application.application.main_window.notifications_bar.display_for_error (message);
+            Application.application.main_window.add_toast(new Adw.Toast(message));
         }
 
         construct {
@@ -302,3 +298,4 @@ namespace Connections {
         public abstract void dispose_display ();
     }
 }
+

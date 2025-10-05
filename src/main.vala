@@ -25,11 +25,6 @@ int main (string[] args) {
     Intl.bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
     Intl.bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
     Intl.textdomain (GETTEXT_PACKAGE);
-    try {
-        Rdw.init ();
-    } catch (GLib.Error e) {
-        error (_ ("Failed to initialize rdw: %s"), e.message);
-    }
 
     typeof (Connections.Assistant).ensure ();
     typeof (Connections.OnboardingDialogPage).ensure ();

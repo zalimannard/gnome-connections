@@ -33,17 +33,13 @@ namespace Connections {
         }
 
         protected override Gdk.Pixbuf? thumbnail {
-            set {
-                return;
-            }
-
             owned get {
                 Gtk.Allocation alloc;
                 widget.get_allocation (out alloc);
 
                 var surface = new Cairo.ImageSurface (ARGB32, alloc.width, alloc.height);
                 var context = new Cairo.Context (surface);
-                widget.draw (context);
+                //  widget.draw (context); TODO
 
                 return Gdk.pixbuf_get_from_surface (surface, 0, 0, alloc.width, alloc.height);
             }
@@ -80,7 +76,7 @@ namespace Connections {
             display.rdp_needs_certificate_verification.connect (on_rdp_certificate_verification_cb);
             display.rdp_needs_certificate_change_verification.connect (on_rdp_certificate_change_verification_cb);
             display.rdp_auth_failure.connect (auth_failed);
-            display.size_allocate.connect (scale);
+            display.resize.connect (scale);
 
             notify["scale-mode"].connect (scale);
             display.notify["resize-supported"].connect (update_resize_supported);
@@ -211,7 +207,7 @@ namespace Connections {
             if (!display.is_open ())
                 return;
 
-            display.scaling = display.expand = false;
+            display.scaling = false;
 
             switch (scale_mode) {
                 case "resize-desktop":

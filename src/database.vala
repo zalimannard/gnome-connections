@@ -165,9 +165,9 @@ namespace Connections {
             Connection? connection = null;
             var protocol = get_string (uuid, "protocol");
             switch (protocol) {
-                case "vnc":
-                    connection = new VncConnection (uuid);
-                    break;
+                //  case "vnc": TODO
+                //      connection = new VncConnection (uuid);
+                //      break;
                 case "rdp":
                     connection = new RdpConnection (uuid);
                     break;
@@ -202,9 +202,9 @@ namespace Connections {
             }
 
             switch (uri.get_scheme ()) {
-                case "vnc":
-                    connection = new VncConnection.from_uri (_uri);
-                    break;
+                //  case "vnc": TODO
+                //      connection = new VncConnection.from_uri (_uri);
+                //      break;
                 case "rdp":
                     connection = new RdpConnection.from_uri (_uri);
                     break;

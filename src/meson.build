@@ -10,25 +10,24 @@ connections_sources = [
   'database.vala',
   'display-view.vala',
   'main.vala',
-  'notifications.vala',
   'dialogs.vala',
   'onboarding-dialog.vala',
   'onboarding-dialog-page.vala',
   'rdp-connection.vala',
   'rdp-preferences-window.vala',
-  'vnc-connection.vala',
-  'vnc-preferences-window.vala',
+  # 'vnc-connection.vala', TODO
+  # 'vnc-preferences-window.vala',
   'window.vala',
 ]
 
-if spice_dep_found
-  add_project_arguments('-D', 'HAS_SPICE', language: 'vala')
+# if spice_dep_found TODO
+#   add_project_arguments('-D', 'HAS_SPICE', language: 'vala')
 
-  connections_sources += [
-    'spice-connection.vala',
-    'spice-preferences-window.vala',
-  ]
-endif
+#   connections_sources += [
+#     'spice-connection.vala',
+#     'spice-preferences-window.vala',
+#   ]
+# endif
 
 connections_sources += gnome.compile_resources('connections-resources',
   'connections.gresource.xml',

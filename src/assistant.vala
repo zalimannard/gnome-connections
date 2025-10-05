@@ -64,18 +64,13 @@ namespace Connections {
                 var uri = Uri.parse (address, UriFlags.NONE);
                 rdp_radio_button.set_active (uri.get_scheme () == "rdp");
                 vnc_radio_button.set_active (uri.get_scheme () == "vnc");
+                spice_radio_button.set_active (uri.get_scheme () == "spice");
                 create_button.sensitive = uri.get_host () != null;
             } catch (GLib.Error e) {
                 create_button.sensitive = false;
                 debug ("Address \"%s\" is invalid", address);
                 return;
             }
-
-            rdp_radio_button.set_active (uri.scheme == "rdp");
-            vnc_radio_button.set_active (uri.scheme == "vnc");
-            spice_radio_button.set_active (uri.scheme == "spice");
-
-            create_button.sensitive = uri.server != null;
         }
 
         [GtkCallback]

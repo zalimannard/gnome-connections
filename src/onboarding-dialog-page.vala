@@ -1,8 +1,8 @@
 // This file is part of GNOME Boxes. License: LGPLv2+
 using Gtk;
 
-[CCode (cname = "gtk_css_provider_load_from_data")]
-private extern void load_from_data (CssProvider provider, string data, ssize_t length = -1);
+[CCode (cname = "gtk_css_provider_load_from_string")]
+private extern void load_from_string (CssProvider provider, string data);
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/onboarding-dialog-page.ui")]
@@ -41,7 +41,7 @@ namespace Connections {
             """.printf (image);
 
             // FIXME: provider.load_from_string (css)
-            load_from_data (provider, css);
+            load_from_string (provider, css);
 
             StyleContext.add_provider_for_display (get_display(), provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
         }

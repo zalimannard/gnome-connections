@@ -24,7 +24,7 @@ using Gdk;
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/display-view.ui")]
-    private class DisplayView : Bin {
+    private class DisplayView : Adw.Bin {
 
         [GtkChild]
         private unowned Gtk.ScrolledWindow scroll_box;
@@ -180,43 +180,6 @@ namespace Connections {
         public void on_motion (double x, double y) {
             if (Application.application.main_window.fullscreened)
               escape_fullscreen_button.visible = (y < 40);
-        }
-    }
-
-    private class Bin : Gtk.Widget {
-        private Gtk.Widget _child;
-        public Gtk.Widget child { get {
-                return this._child;
-            }
-            set {
-                value.set_parent (this);
-                this._child = value;
-            }
-        }
-
-        public override void measure (Gtk.Orientation orientation, int for_size, out int minimum, out int natural, out int minimum_baseline, out int natural_baseline) {
-            this._child.measure (orientation, for_size, out minimum, out natural, out minimum_baseline, out natural_baseline);
-        }
-
-        private void compute_child_allocation (out Gtk.Allocation allocation) {
-            allocation.x = 0;
-            allocation.x = 0;
-            allocation.width = this.get_width ();
-            allocation.height = this.get_height ();
-        }
-
-        public override void size_allocate (int width, int height, int baseline) {
-            Gtk.Allocation new_allocation;
-            this.compute_child_allocation (out new_allocation);
-            this._child.allocate_size (new_allocation, -1);
-        }
-
-        public override Gtk.SizeRequestMode get_request_mode () {
-            return this._child.get_request_mode ();
-        }
-
-        public override void compute_expand_internal (out bool hexpand_p, out bool vexpand_p) {
-            this._child.compute_expand_internal (out hexpand_p, out vexpand_p);
         }
     }
 

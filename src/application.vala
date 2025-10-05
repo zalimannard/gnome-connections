@@ -175,9 +175,9 @@ namespace Connections {
             var mime_type = GLib.ContentType.guess(file_path, null, null);
 
             switch (mime_type) {
-                case "application/x-vnc":
-                    connection = new VncConnection.from_vnc_file (file_path);
-                    break;
+                //  case "application/x-vnc": TODO
+                //      connection = new VncConnection.from_vnc_file (file_path);
+                //      break;
                 default:
                     warning ( _ ("Couldn’t open file of unknown mime type %s".printf (mime_type)));
                     break;

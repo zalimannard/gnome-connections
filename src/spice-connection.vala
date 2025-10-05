@@ -199,7 +199,7 @@ namespace Connections {
         }
 
         public void scale () {
-            display.scaling = display.expand = false;
+            display.scaling = false;
 
             switch (scale_mode) {
                 case "resize-desktop":

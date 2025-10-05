@@ -32,11 +32,11 @@ conf.set_quoted ('APPLICATION_ID', application_id)
 connections_deps = [
   valac.find_library ('config', dirs: src_dir),
   cc.find_library('m'),
-  dependency('gio-2.0', version: '>= 2.50'),
-  dependency('gtk+-3.0', version: '>= 3.22'),
-  dependency('gtk-vnc-2.0', version: '> 0.4.4'),
-  dependency('gvncpulse-1.0'),
-  dependency('libhandy-1', version: '>= 1.6.0'),
+  dependency('gio-2.0', version: '>= 2.66'),
+  dependency('gtk4'),
+  # dependency('gtk-vnc-2.0', version: '> 0.4.4'), TODO
+  # dependency('gvncpulse-1.0'),
+  dependency('libadwaita-1', version: '>= 1.3'),
   dependency ('libxml-2.0', version: '>= 2.7.8'),
   dependency ('libsecret-1'),
 ]
@@ -52,16 +52,16 @@ else
   connections_deps += gtk_frdp_dep.get_variable('gtk_frdp_vapi')
 endif
 
-spice_dep = dependency ('spice-client-gtk-3.0', required: false)
-spice_vala_dep = valac.find_library ('spice-client-gtk-3.0', required: false)
-spice_dep_found = spice_dep.found() and spice_vala_dep.found()
-conf.set10('HAS_SPICE', spice_dep_found)
-if spice_dep_found
-  connections_deps += [
-    spice_dep,
-    spice_vala_dep,
-  ]
-endif
+# spice_dep = dependency ('spice-client-gtk-3.0', required: false) TODO
+# spice_vala_dep = valac.find_library ('spice-client-gtk-3.0', required: false)
+# spice_dep_found = spice_dep.found() and spice_vala_dep.found()
+conf.set10('HAS_SPICE', false) # spice_dep_found)
+# if spice_dep_found
+#   connections_deps += [
+#     spice_dep,
+#     spice_vala_dep,
+#   ]
+# endif
 
 config_h = declare_dependency (
   sources: vcs_tag (

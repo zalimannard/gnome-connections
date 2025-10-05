@@ -8,12 +8,10 @@
     <file>ui/dialog.ui</file>
     <file>ui/display-view.ui</file>
     <file alias="gtk/help-overlay.ui">ui/kbd-shortcuts-window.ui</file>
-    <file>ui/notification.ui</file>
     <file>ui/rdp-preferences.ui</file>
     <file>ui/vnc-preferences.ui</file>
     <file>ui/spice-preferences.ui</file>
     <file>ui/style.css</file>
-    <file>ui/topbar.ui</file>
     <file>ui/window.ui</file>
     <file>ui/fingerprint2-symbolic.svg</file>
 

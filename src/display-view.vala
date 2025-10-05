@@ -42,15 +42,19 @@ namespace Connections {
         private ulong show_display_id;
 
         construct {
-            event_box.set_events (EventMask.POINTER_MOTION_MASK |
-                                  EventMask.SCROLL_MASK |
-                                  EventMask.SMOOTH_SCROLL_MASK);
+            var motion_controller = new Gtk.EventControllerMotion();
+            motion_controller.motion.connect(on_motion);
+            add_controller(motion_controller);
+
+            var scroll_controller =  new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
+            scroll_controller.scroll.connect (on_scroll_event);
+            add_controller (scroll_controller);
         }
 
         private void remove_display () {
-            var widget = event_box.get_child ();
+            var widget = scroll_box.get_child ();
             if (widget != null)
-                event_box.remove (widget);
+                scroll_box.set_child (null);
 
             if (connection == null)
                 return;
@@ -60,7 +64,7 @@ namespace Connections {
         }
 
         public void replace_display (Connection connection) {
-            if (event_box.get_child () == connection.widget)
+            if (scroll_box.get_child () == connection.widget)
                 return;
 
             remove_display ();
@@ -68,20 +72,19 @@ namespace Connections {
             this.connection = connection;
             var display = connection.widget;
 
-            display.set_events (display.get_events () & ~EventMask.POINTER_MOTION_MASK);
-            event_box.add (display);
-            event_box.show_all ();
+            scroll_box.set_child (display);
+            scroll_box.show ();
 
             ulong draw_id = 0;
-            draw_id = display.draw.connect (() => {
-                display.disconnect (draw_id);
+            //  draw_id = display.draw.connect (() => { TODO
+            //      display.disconnect (draw_id);
 
-                /*cursor_id = display.get_window ().notify["cursor"].connect (() => {
-                   event_box.get_window ().set_cursor (display.get_window ().cursor);
-                });*/
+            //      /*cursor_id = display.get_window ().notify["cursor"].connect (() => {
+            //         scroll_box.get_window ().set_cursor (display.get_window ().cursor);
+            //      });*/
 
-                return false;
-            });
+            //      return false;
+            //  });
         }
 
         public void connect_to (Connection connection) {
@@ -106,41 +109,28 @@ namespace Connections {
             stack.set_visible_child_name ("display");
         }
 
-        [GtkCallback]
-        private bool on_event_box_scroll_event (Gdk.EventScroll scroll_event) {
-            if (scroll_event.type == EventType.GRAB_BROKEN)
-                return false;
+        private bool on_scroll_event (double dx, double dy) {
+            //  if (scroll_event.type == EventType.GRAB_BROKEN) TODO
+            //      return false;
 
-            if (event_box.get_child () != null) {
-                if ((event_box.get_child ().get_events () & EventMask.SMOOTH_SCROLL_MASK) == 0) {
-                    if (scroll_event.delta_x >= 0.5)
-                        scroll_event.direction = ScrollDirection.RIGHT;
-                    else if (scroll_event.delta_x <= -0.5)
-                        scroll_event.direction = ScrollDirection.LEFT;
+            //  if (scroll_box.get_child () != null) {
+            //      if ((scroll_box.get_child ().get_events () & EventMask.SMOOTH_SCROLL_MASK) == 0) {
+            //          if (dx >= 0.5)
+            //              scroll_event.direction = ScrollDirection.RIGHT;
+            //          else if (dx <= -0.5)
+            //              scroll_event.direction = ScrollDirection.LEFT;
 
-                    if (scroll_event.delta_y >= 0.5)
-                        scroll_event.direction = ScrollDirection.DOWN;
-                    else if (scroll_event.delta_y <= -0.5)
-                        scroll_event.direction = ScrollDirection.UP;
-                }
+            //          if (dy >= 0.5)
+            //              scroll_event.direction = ScrollDirection.DOWN;
+            //          else if (dy <= -0.5)
+            //              scroll_event.direction = ScrollDirection.UP;
+            //      }
 
-                event_box.get_child ().event (scroll_event);
-            }
+            //      scroll_box.get_child ().event (scroll_event);
+            //  }
 
             return false;
         }
-
-        [GtkCallback]
-        private bool on_event_box_event (Gdk.Event event) {
-            if (event.type == EventType.GRAB_BROKEN ||
-                event.type == EventType.SCROLL)
-                return false;
-
-            if (event_box.get_child () != null)
-                event_box.get_child ().event (event);
-
-            return false;
-        } 
 
         private uint size_label_timeout;
         private int width = -1;

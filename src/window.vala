@@ -46,11 +46,16 @@ namespace Connections {
         private unowned DisplayView display_view;
 
         [GtkChild]
-        public unowned NotificationsBar notifications_bar;
+        private unowned Gtk.MenuButton new_button;
+        [GtkChild]
+        public unowned Gtk.Button search_button;
+
+        private Adw.Toast current_toast = null;
+
         public DialogsWindow dialogs_window;
 
         public bool fullscreened {
-            get { return Gdk.WindowState.FULLSCREEN in get_window ().get_state (); }
+            get { return is_fullscreen (); }
             set {
                 if (value)
                     fullscreen ();
@@ -105,24 +110,47 @@ namespace Connections {
                 var file = File.new_for_uri ("resource:///org/gnome/Connections/ui/style.css");
                 style_provider.load_from_file (file);
 
-                Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (),
+                Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (),
                                                           style_provider,
                                                           Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
             } catch (GLib.Error error) {
                 warning ("Failed to load CSS: %s", error.message);
             }
 
-            topbar.search_button.bind_property ("active", collection_view.search_bar, "search_mode_enabled", BindingFlags.BIDIRECTIONAL);
+            search_button.bind_property ("active", collection_view.search_bar, "search_mode_enabled", BindingFlags.BIDIRECTIONAL);
 
             if (app.application_id == "org.gnome.Connections.Devel") {
                 add_css_class ("devel");
             }
+
+            // add window actions
+            var action = new GLib.SimpleAction ("toggle-search-mode", null);
+            action.activate.connect (() => { collection_view.search_bar.search_mode_enabled = !collection_view.search_bar.search_mode_enabled; });
+            add_action (action);
+
+            action = new GLib.SimpleAction ("toggle-fullscreen", null);
+            action.activate.connect (() => { fullscreened = !fullscreened; });
+            add_action (action);
+
+            action = new GLib.SimpleAction ("assistant-popdown", null);
+            action.activate.connect (() => { show_new_popup (); });
+            add_action (action);
+
+            close_request.connect (on_close);
 
             /* Restore window size */
             var size = Application.application.settings.get_value ("window-size");
             if (size.n_children () == 2) {
                 set_default_size ((int) size.get_child_value (0), (int) size.get_child_value (1));
             }
+        }
+
+        public void add_toast (Adw.Toast toast) {
+            if (current_toast != null)
+                current_toast.dismiss ();
+
+            current_toast = toast;
+            toast_overlay.add_toast (toast);
         }
 
         public void bind_model (ListModel model) {
@@ -141,8 +169,8 @@ namespace Connections {
         }
 
         public void open_connection (Connection connection) {
-            stack.set_visible_child (display_view);
-            topbar.show_display_view (connection);
+            collection_stack.set_visible_child (display_view);
+            show_display_view (connection);
 
             if (!connection.connected)
                 display_view.connect_to (connection);
@@ -151,16 +179,15 @@ namespace Connections {
         }
 
         public void show_collection_view () {
-            stack.set_visible_child (collection_view);
-
-            topbar.show_collection_view ();
-            topbar.set_title (_("Connections"));
+            collection_stack.set_visible_child (collection_view);
+            set_title (_("Connections"));
         }
 
         public void show_preferences_window (Connection connection) {
-            if (connection is VncConnection)
-                (new VncPreferencesWindow (connection)).present ();
-            else if (connection is RdpConnection)
+            //  if (connection is VncConnection) TODO
+            //      (new VncPreferencesWindow (connection)).present ();
+            //  else
+            if (connection is RdpConnection)
                 (new RdpPreferencesWindow (connection)).present ();
             #if HAS_SPICE
             else if (connection is SpiceConnection)
@@ -260,17 +287,18 @@ namespace Connections {
         private void save_window_geometry () {
             int width, height;
 
-            if (is_maximized)
+            if (is_maximized())
                 return;
 
-            get_size (out width, out height);
+            width = get_size (Gtk.Orientation.HORIZONTAL);
+            height = get_size (Gtk.Orientation.VERTICAL);
             Application.application.settings.set ("window-size", "(ii)", width, height);
         }
 
         [GtkCallback]
-        private bool on_configure_event () {
+        private void on_size_changed () {
             if (fullscreened) {
-                return false;
+                return;
             }
 
             if (configure_id != 0) {
@@ -283,8 +311,6 @@ namespace Connections {
 
                 return false;
             });
-
-            return false;
         }
     }
 }

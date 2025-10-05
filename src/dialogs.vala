@@ -21,7 +21,7 @@
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/dialog.ui")]
-    private class DialogsWindow : Hdy.Window {
+    private class DialogsWindow : Adw.Window {
         private bool change_verification;
         private string certificate_fingerprint;
         private string connection_name;
@@ -69,16 +69,16 @@ namespace Connections {
         private unowned Gtk.Label authentication_text;
 
         [GtkChild]
-        private unowned Hdy.HeaderBar dialog_headerbar;
+        private unowned Adw.HeaderBar dialog_headerbar;
 
         [GtkChild]
-        private unowned Hdy.ActionRow username_row;
+        private unowned Adw.ActionRow username_row;
 
         [GtkChild]
-        private unowned Hdy.ActionRow password_row;
+        private unowned Adw.ActionRow password_row;
 
         [GtkChild]
-        private unowned Hdy.ActionRow domain_row;
+        private unowned Adw.ActionRow domain_row;
 
         private Mutex mutex;
 
@@ -95,17 +95,21 @@ namespace Connections {
                 var style_provider = new Gtk.CssProvider ();
                 var css_style = "button#authenticate_button { border-radius: 0px; border-bottom: 0px; border-right: 0px; }
                                  button#cancel_button { border-radius: 0px; border-bottom: 0px; border-left: 0px; border-right: 0px; }";
-                style_provider.load_from_data (css_style, css_style.length);
-                Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (),
+                style_provider.load_from_string (css_style);
+                Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (),
                                                           style_provider,
                                                           Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
             } catch (GLib.Error error) {
                 warning ("Failed to load CSS: %s", error.message);
             }
 
+            var keycontroller = new Gtk.EventControllerKey();
+            keycontroller.key_pressed.connect(on_key_pressed);
+            ((Gtk.Widget) this).add_controller(keycontroller);
+
             Timeout.add (50, check_show_flags);
 
-            delete_event.connect (hide_when_delete);
+            close_request.connect (hide_when_delete);
         }
 
         bool check_show_flags () {
@@ -310,9 +314,8 @@ namespace Connections {
             connect_button.sensitive = delete_local_certificate_switch.active;
         }
 
-        [GtkCallback]
-        private bool on_key_pressed (Gtk.Widget widget, Gdk.EventKey event) {
-            if (event.keyval == Gdk.Key.Escape) {
+        private bool on_key_pressed (uint keyval, uint keycode, Gdk.ModifierType state) {
+            if (keyval == Gdk.Key.Escape) {
                 cancel_connection ();
                 return true;
             }

@@ -10,6 +10,7 @@
     <file>ui/vnc-preferences.ui</file>
     <file>ui/spice-preferences.ui</file>
     <file>ui/style.css</file>
+    <file>ui/theme-selector.ui</file>
     <file>ui/window.ui</file>
 
     <!-- Onboarding dialog -->

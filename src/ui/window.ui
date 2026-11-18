@@ -1,6 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <requires lib="gtk" version="4.0"/>
+  <menu id="main_menu_model">
+    <section>
+      <item>
+        <attribute name="custom">appearance</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="action">win.show-help-overlay</attribute>
+        <attribute name="label" translatable="yes">Keyboard Shortcuts</attribute>
+      </item>
+      <item>
+        <attribute name="action">app.help</attribute>
+        <attribute name="label" translatable="yes">Help</attribute>
+      </item>
+      <item>
+        <attribute name="action">app.about</attribute>
+        <attribute name="label" translatable="yes">About Connections</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="display_menu_model">
+    <section>
+      <item>
+        <attribute name="custom">appearance</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="action">display.take_screenshot</attribute>
+        <attribute name="label" translatable="yes">Take Screenshot</attribute>
+      </item>
+      <item>
+        <attribute name="action">display.fullscreen</attribute>
+        <attribute name="label" translatable="yes">Fullscreen</attribute>
+      </item>
+      <item>
+        <attribute name="action">display.properties</attribute>
+        <attribute name="label" translatable="yes">Properties</attribute>
+      </item>
+      <item>
+        <attribute name="action">app.help</attribute>
+        <attribute name="label" translatable="yes">Help</attribute>
+      </item>
+    </section>
+  </menu>
+
   <template class="ConnectionsWindow" parent="AdwApplicationWindow">
     <property name="default-width">800</property>
     <property name="default-height">480</property>
@@ -27,7 +74,14 @@
                         </child>
                         <child type="end">
                           <object class="GtkMenuButton" id="main_menu_button">
-                            <property name="menu_model">main_menu_model</property>
+                            <property name="popover">
+                              <object class="GtkPopoverMenu">
+                                <property name="menu-model">main_menu_model</property>
+                                <child type="appearance">
+                                  <object class="ConnectionsThemeSelector"/>
+                                </child>
+                              </object>
+                            </property>
                             <property name="icon-name">open-menu-symbolic</property>
                           </object>
                         </child>
@@ -71,7 +125,14 @@
                       <object class="AdwHeaderBar">
                         <child type="end">
                           <object class="GtkMenuButton" id="display_menu_button">
-                            <property name="menu_model">display_menu_model</property>
+                            <property name="popover">
+                              <object class="GtkPopoverMenu">
+                                <property name="menu-model">display_menu_model</property>
+                                <child type="appearance">
+                                  <object class="ConnectionsThemeSelector"/>
+                                </child>
+                              </object>
+                            </property>
                             <property name="icon-name">view-more-symbolic</property>
                           </object>
                         </child>
@@ -96,35 +157,6 @@
       </object>
     </property>
   </template>
-
-  <menu id="main_menu_model">
-    <item>
-      <attribute name="action">win.show-help-overlay</attribute>
-      <attribute name="label" translatable="yes">Keyboard Shortcuts</attribute>
-    </item>
-    <item>
-      <attribute name="action">app.help</attribute>
-      <attribute name="label" translatable="yes">Help</attribute>
-    </item>
-    <item>
-      <attribute name="action">app.about</attribute>
-      <attribute name="label" translatable="yes">About Connections</attribute>
-    </item>
-  </menu>
-  <menu id="display_menu_model">
-    <item>
-      <attribute name="action">display.take_screenshot</attribute>
-      <attribute name="label" translatable="yes">Take Screenshot</attribute>
-    </item>
-    <item>
-      <attribute name="action">display.fullscreen</attribute>
-      <attribute name="label" translatable="yes">Fullscreen</attribute>
-    </item>
-    <item>
-      <attribute name="action">display.properties</attribute>
-      <attribute name="label" translatable="yes">Properties</attribute>
-    </item>
-  </menu>
 
   <object class="ConnectionsAssistant" id="assistant"/>
 </interface>

@@ -20,6 +20,10 @@
  */
 
 namespace Connections {
+    [GtkTemplate (ui = "/org/gnome/Connections/ui/theme-selector.ui")]
+    private class ThemeSelector : Gtk.Box {
+    }
+
     [GtkTemplate (ui = "/org/gnome/Connections/ui/window.ui")]
     private class Window : Adw.ApplicationWindow {
 
@@ -96,10 +100,6 @@ namespace Connections {
             });
 
             search_button.bind_property ("active", collection_view.search_bar, "search_mode_enabled", BindingFlags.BIDIRECTIONAL);
-
-            if (app.application_id == "org.gnome.Connections.Devel") {
-                add_css_class ("devel");
-            }
 
             // add window actions
             var action = new GLib.SimpleAction ("toggle-search-mode", null);

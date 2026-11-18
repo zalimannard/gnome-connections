@@ -96,8 +96,32 @@ namespace Connections {
         }
 
         private void show_help () {
-            var launcher = new Gtk.UriLauncher ("help:gnome-connections");
-            launcher.launch.begin (main_window, null);
+            var dialog = new Adw.AlertDialog (_("Help"), null) { content_width = 480 };
+            var guide = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
+            guide.append (help_topic (_("Connect to another computer"),
+                _("Enable RDP on the remote computer. Select +, enter the host name or IP address, and select Connect.")));
+            guide.append (help_topic (_("Resize the remote desktop"),
+                _("Open Properties in the connection menu. Under Display, choose Resize desktop if the server supports it.")));
+            guide.append (help_topic (_("Appearance"),
+                _("Use the buttons at the top of the menu to follow the system style or choose light or dark.")));
+
+            var manual = new Gtk.LinkButton.with_label ("https://help.gnome.org/connections/index.html",
+                                                        _("GNOME Connections Manual"));
+            manual.halign = Gtk.Align.START;
+            guide.append (manual);
+            dialog.extra_child = guide;
+            dialog.add_response ("close", _("Close"));
+            dialog.default_response = "close";
+            dialog.present (main_window);
+        }
+
+        private Gtk.Widget help_topic (string title, string description) {
+            var topic = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+            var heading = new Gtk.Label (title) { xalign = 0, wrap = true };
+            heading.add_css_class ("heading");
+            topic.append (heading);
+            topic.append (new Gtk.Label (description) { xalign = 0, wrap = true });
+            return topic;
         }
 
         private void show_about_dialog () {
@@ -129,6 +153,24 @@ namespace Connections {
             Environment.set_prgname (application_id);
             Gtk.Window.set_default_icon_name (application_id);
 
+            add_action (settings.create_action ("color-scheme"));
+            settings.changed["color-scheme"].connect (update_color_scheme);
+            update_color_scheme ();
+        }
+
+        private void update_color_scheme () {
+            var style_manager = get_style_manager ();
+            switch (settings.get_string ("color-scheme")) {
+                case "light":
+                    style_manager.color_scheme = Adw.ColorScheme.FORCE_LIGHT;
+                    break;
+                case "dark":
+                    style_manager.color_scheme = Adw.ColorScheme.FORCE_DARK;
+                    break;
+                default:
+                    style_manager.color_scheme = Adw.ColorScheme.DEFAULT;
+                    break;
+            }
         }
 
         public override void activate () {

@@ -27,6 +27,7 @@ int main (string[] args) {
     Intl.textdomain (GETTEXT_PACKAGE);
 
     typeof (Connections.Assistant).ensure ();
+    typeof (Connections.ThemeSelector).ensure ();
     typeof (Connections.OnboardingDialogPage).ensure ();
 
     var application = new Connections.Application ();

@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="connections">
 	<schema id="@app-id@" path="@settings-path@">
+      <key name="color-scheme" type="s">
+        <choices>
+          <choice value="system"/>
+          <choice value="light"/>
+          <choice value="dark"/>
+        </choices>
+        <default>'system'</default>
+        <summary>Color scheme</summary>
+        <description>Whether to follow the system appearance or use the light or dark style.</description>
+      </key>
       <key name="first-run" type="b">
         <default>true</default>
         <summary>First run</summary>

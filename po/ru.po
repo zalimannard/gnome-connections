@@ -652,3 +652,36 @@ msgstr "Не удалось сохранить снимок экрана"
 
 msgid "Resizing the desktop requires support from the RDP server."
 msgstr "Для изменения размера рабочего стола нужна поддержка со стороны сервера RDP."
+
+msgid "Appearance"
+msgstr "Оформление"
+
+msgid "Follow system style"
+msgstr "Как в системе"
+
+msgid "Light style"
+msgstr "Светлая тема"
+
+msgid "Dark style"
+msgstr "Тёмная тема"
+
+msgid "Connect to another computer"
+msgstr "Подключение к другому компьютеру"
+
+msgid "Enable RDP on the remote computer. Select +, enter the host name or IP address, and select Connect."
+msgstr "Включите RDP на удалённом компьютере. Нажмите «+», введите имя компьютера или IP-адрес и нажмите «Подключиться»."
+
+msgid "Resize the remote desktop"
+msgstr "Размер удалённого рабочего стола"
+
+msgid "Open Properties in the connection menu. Under Display, choose Resize desktop if the server supports it."
+msgstr "В меню подключения откройте «Свойства». В разделе «Дисплей» выберите «Изменить размер рабочего стола», если сервер поддерживает этот режим."
+
+msgid "Use the buttons at the top of the menu to follow the system style or choose light or dark."
+msgstr "Кнопки вверху меню позволяют выбрать системную, светлую или тёмную тему."
+
+msgid "GNOME Connections Manual"
+msgstr "Руководство GNOME Connections"
+
+msgid "Close"
+msgstr "Закрыть"

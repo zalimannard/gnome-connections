@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <template class="ConnectionsThemeSelector" parent="GtkBox">
+    <property name="homogeneous">true</property>
+    <property name="margin-start">6</property>
+    <property name="margin-end">6</property>
+    <property name="margin-top">4</property>
+    <property name="margin-bottom">4</property>
+    <style>
+      <class name="linked"/>
+    </style>
+    <accessibility>
+      <property name="label" translatable="yes">Appearance</property>
+    </accessibility>
+    <child>
+      <object class="GtkToggleButton" id="system_style">
+        <property name="icon-name">video-display-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Follow system style</property>
+        <property name="action-name">app.color-scheme</property>
+        <property name="action-target">'system'</property>
+        <accessibility>
+          <property name="label" translatable="yes">Follow system style</property>
+        </accessibility>
+      </object>
+    </child>
+    <child>
+      <object class="GtkToggleButton">
+        <property name="group">system_style</property>
+        <property name="icon-name">weather-clear-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Light style</property>
+        <property name="action-name">app.color-scheme</property>
+        <property name="action-target">'light'</property>
+        <accessibility>
+          <property name="label" translatable="yes">Light style</property>
+        </accessibility>
+      </object>
+    </child>
+    <child>
+      <object class="GtkToggleButton">
+        <property name="group">system_style</property>
+        <property name="icon-name">weather-clear-night-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Dark style</property>
+        <property name="action-name">app.color-scheme</property>
+        <property name="action-target">'dark'</property>
+        <accessibility>
+          <property name="label" translatable="yes">Dark style</property>
+        </accessibility>
+      </object>
+    </child>
+  </template>
+</interface>

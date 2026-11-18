@@ -17,6 +17,7 @@ src/ui/kbd-shortcuts-window.ui
 src/ui/onboarding-dialog.ui
 src/ui/rdp-preferences.ui
 src/ui/spice-preferences.ui
+src/ui/theme-selector.ui
 src/ui/vnc-preferences.ui
 src/ui/window.ui
 src/vnc-connection.vala

@@ -649,3 +649,6 @@ msgstr "Вписать в окно"
 
 msgid "Could not save screenshot"
 msgstr "Не удалось сохранить снимок экрана"
+
+msgid "Resizing the desktop requires support from the RDP server."
+msgstr "Для изменения размера рабочего стола нужна поддержка со стороны сервера RDP."

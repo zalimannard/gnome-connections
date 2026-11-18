@@ -1,0 +1,82 @@
+diff --git a/src/frdp-session.c b/src/frdp-session.c
+index 3cd209e..490ed12 100644
+--- a/src/frdp-session.c
++++ b/src/frdp-session.c
+@@ -635,8 +635,17 @@ frdp_session_request_remote_resize (FrdpSession *self)
+   FrdpSessionPrivate *priv = self->priv;
+   guint32             request_width, request_height;
+   guint               dw, dh;
++  gboolean            allow_resize, resize_supported;
+
+-  if (!priv->is_connected || priv->alloc_width <= 0 || priv->alloc_height <= 0)
++  if (!priv->is_connected || priv->display == NULL ||
++      priv->alloc_width <= 0 || priv->alloc_height <= 0)
++    return;
++
++  g_object_get (G_OBJECT (priv->display),
++                "allow-resize", &allow_resize,
++                "resize-supported", &resize_supported,
++                NULL);
++  if (!allow_resize || !resize_supported)
+     return;
+
+   request_width = priv->alloc_width;
+@@ -700,20 +709,14 @@ frdp_session_size_allocated (FrdpSession *self,
+ }
+
+ static void
+-frdp_session_resize_supported_changed (FrdpDisplay *display,
+-                                       GParamSpec  *pspec,
+-                                       gpointer     user_data)
++frdp_session_resize_policy_changed (FrdpDisplay *display,
++                                    GParamSpec  *pspec,
++                                    gpointer     user_data)
+ {
+   FrdpSession *self = user_data;
+-  gboolean     resize_supported, allow_resize;
+-
+-  g_object_get (G_OBJECT (display),
+-                "resize-supported", &resize_supported,
+-                "allow-resize", &allow_resize,
+-                NULL);
+
+-  if (resize_supported && allow_resize)
+-    frdp_session_request_remote_resize (self);
++  frdp_session_update_size_request (self);
++  frdp_session_size_allocated (self, self->priv->alloc_width, self->priv->alloc_height);
+ }
+
+ static void
+@@ -1568,9 +1571,12 @@ frdp_session_connect_done_cb (gpointer user_data)
+
+   if (priv->connect_ok && !cancelled) {
+     priv->is_connected = TRUE;
+-    if (priv->display != NULL)
++    if (priv->display != NULL) {
+       g_signal_connect (priv->display, "notify::resize-supported",
+-                        G_CALLBACK (frdp_session_resize_supported_changed), self);
++                        G_CALLBACK (frdp_session_resize_policy_changed), self);
++      g_signal_connect (priv->display, "notify::allow-resize",
++                        G_CALLBACK (frdp_session_resize_policy_changed), self);
++    }
+     frdp_session_update_size_request (self);
+     frdp_session_update_scale (self);
+     frdp_session_update_mouse_pointer (self);
+@@ -1628,7 +1634,7 @@ frdp_session_worker_done_cb (gpointer user_data)
+
+   if (priv->display != NULL)
+     g_signal_handlers_disconnect_by_func (priv->display,
+-                                          G_CALLBACK (frdp_session_resize_supported_changed),
++                                          G_CALLBACK (frdp_session_resize_policy_changed),
+                                           self);
+
+   frdp_session_free_instance (self);
+@@ -1637,7 +1643,7 @@ frdp_session_worker_done_cb (gpointer user_data)
+   g_mutex_lock (&priv->state_lock);
+   g_clear_object (&priv->cursor_texture);
+   g_mutex_unlock (&priv->state_lock);
+-  priv->monitor_layout_supported = FALSE;
++  g_object_set (self, "monitor-layout-supported", FALSE, NULL);
+
+   if (priv->display != NULL) {
+     frdp_session_update_mouse_pointer (self);

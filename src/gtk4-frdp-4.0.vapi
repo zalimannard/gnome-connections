@@ -18,6 +18,10 @@ namespace GtkFrdp {
         public string? domain { get; set; }
         [NoAccessorMethod]
         public bool scaling { get; set; }
+        [NoAccessorMethod]
+        public bool allow_resize { get; set; }
+        [NoAccessorMethod]
+        public bool resize_supported { get; }
 
         public signal void rdp_connected ();
         public signal void rdp_disconnected ();

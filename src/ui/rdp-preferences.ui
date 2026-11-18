@@ -32,8 +32,18 @@
               </object>
             </child>
             <child>
-              <object class="AdwSwitchRow" id="scaling">
-                <property name="title" translatable="1">Scale to Fit</property>
+              <object class="AdwComboRow" id="display_mode">
+                <property name="title" translatable="yes">Display</property>
+                <property name="tooltip-text" translatable="yes">Resizing the desktop requires support from the RDP server.</property>
+                <property name="model">
+                  <object class="GtkStringList">
+                    <items>
+                      <item translatable="yes">Resize desktop</item>
+                      <item translatable="yes">Scale to Fit</item>
+                      <item translatable="yes">Original size</item>
+                    </items>
+                  </object>
+                </property>
               </object>
             </child>
           </object>

@@ -85,8 +85,13 @@ namespace Connections {
 
         private void load_properties (Connection connection) {
             try {
-                foreach (var property_name in keyfile.get_keys (connection.uuid))
+                foreach (var property_name in keyfile.get_keys (connection.uuid)) {
+                    if (connection is RdpConnection && property_name == "scaling" &&
+                        keyfile.has_key (connection.uuid, "scale-mode"))
+                        continue;
+
                     load_property (connection, property_name);
+                }
             } catch (GLib.Error error) {
                 warning ("Failed to load connection properties: %s".printf (error.message));
             }

@@ -183,7 +183,7 @@ namespace Connections {
             //      (new VncPreferencesWindow (connection)).present ();
             //  else
             if (connection is RdpConnection)
-                (new RdpPreferencesWindow (connection)).present ();
+                (new RdpPreferencesWindow ((RdpConnection) connection)).present ();
             #if HAS_SPICE
             else if (connection is SpiceConnection)
                 (new SpicePreferencesWindow (connection)).present ();

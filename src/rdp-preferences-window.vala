@@ -27,9 +27,15 @@ namespace Connections {
         [GtkChild]
         private unowned Gtk.Label host_address_label;
         [GtkChild]
-        private unowned Adw.SwitchRow scaling;
+        private unowned Adw.ComboRow display_mode;
 
-        public RdpPreferencesWindow (Connection connection) {
+        private const string[] MODES = {
+            RdpConnection.RESIZE_DESKTOP,
+            RdpConnection.FIT_WINDOW,
+            RdpConnection.ORIGINAL_SIZE,
+        };
+
+        public RdpPreferencesWindow (RdpConnection connection) {
             set_transient_for (Application.application.main_window);
 
             connection.bind_property ("display_name",
@@ -38,9 +44,27 @@ namespace Connections {
             connection.bind_property ("uri",
                                       host_address_label, "label",
                                       BindingFlags.SYNC_CREATE);
-            connection.bind_property ("scaling",
-                                      scaling, "active",
-                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("scale-mode", display_mode, "selected",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE,
+                                      (binding, from, ref to) => {
+                                          var mode = from.get_string ();
+                                          for (uint i = 0; i < MODES.length; i++) {
+                                              if (MODES[i] == mode) {
+                                                  to.set_uint (i);
+                                                  return true;
+                                              }
+                                          }
+
+                                          return false;
+                                      },
+                                      (binding, from, ref to) => {
+                                          var index = from.get_uint ();
+                                          if (index >= MODES.length)
+                                              return false;
+
+                                          to.set_string (MODES[index]);
+                                          return true;
+                                      });
         }
     }
 }

@@ -54,13 +54,32 @@ namespace Connections {
             }
         }
 
-        private bool fit_window = true;
-        public override bool scaling {
-            get { return fit_window; }
+        public const string FIT_WINDOW = "fit-window";
+        public const string ORIGINAL_SIZE = "original";
+        public const string RESIZE_DESKTOP = "resize-desktop";
+
+        private string display_mode = FIT_WINDOW;
+        public string scale_mode {
+            get { return display_mode; }
             set {
-                fit_window = value;
-                display.scaling = value;
+                switch (value) {
+                    case ORIGINAL_SIZE:
+                    case RESIZE_DESKTOP:
+                        display_mode = value;
+                        break;
+                    default:
+                        display_mode = FIT_WINDOW;
+                        break;
+                }
+
+                update_display_mode ();
             }
+        }
+
+        // Read legacy saved profiles that stored a scaling toggle.
+        public override bool scaling {
+            get { return scale_mode == FIT_WINDOW; }
+            set { scale_mode = value ? FIT_WINDOW : ORIGINAL_SIZE; }
         }
 
         public override int port { get; protected set; default = 3389; }
@@ -72,6 +91,7 @@ namespace Connections {
         construct {
             display = new GtkFrdp.Display ();
             display.hexpand = display.vexpand = true;
+            display.notify["resize-supported"].connect (update_display_mode);
 
             display.rdp_error.connect (on_rdp_connection_error_cb);
             display.rdp_connected.connect (on_rdp_connection_connected_cb);
@@ -83,7 +103,12 @@ namespace Connections {
                 if (!disconnecting)
                     auth_failed (reason);
             });
+        }
 
+        private void update_display_mode () {
+            var resize_desktop = scale_mode == RESIZE_DESKTOP;
+            display.allow_resize = resize_desktop;
+            display.scaling = scale_mode == FIT_WINDOW || (resize_desktop && !display.resize_supported);
         }
 
         public static Uri? parse_address (string address) {
@@ -238,7 +263,7 @@ namespace Connections {
 
             connecting = false;
             connected = true;
-            display.scaling = scaling;
+            update_display_mode ();
             if (remember_credentials) {
                 store_auth_credentials ();
                 remember_credentials = false;

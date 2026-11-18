@@ -5,3 +5,6 @@ option ('profile',
   ],
   value: 'default'
 )
+
+option('help', type: 'boolean', value: true,
+  description: 'Build and install the translated help')

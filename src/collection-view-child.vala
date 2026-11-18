@@ -21,14 +21,18 @@
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/collection-view-child.ui")]
-    private class CollectionViewChild : Gtk.Box {
+    private class CollectionViewChild : Adw.Bin {
         public Connection connection;
 
         [GtkChild]
         private unowned Gtk.Label connection_name;
 
         [GtkChild]
-        public unowned Gtk.Image thumbnail; 
+        public unowned Gtk.Image thumbnail;
+
+        [GtkChild]
+        public unowned Gtk.GestureClick child_click;
+
         private string default_thumbnail_icon {
             owned get {
                 return ("%s-symbolic").printf (Application.application.application_id);
@@ -56,8 +60,7 @@ namespace Connections {
                 thumbnail_id = 0;
 
                 if (!connection.connected) {
-                    thumbnail.set_from_icon_name (default_thumbnail_icon,
-                                                  Gtk.IconSize.LARGE_TOOLBAR);
+                    thumbnail.set_from_icon_name (default_thumbnail_icon);
                     return Source.REMOVE;
                 }
 

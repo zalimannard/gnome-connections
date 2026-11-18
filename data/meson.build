@@ -67,14 +67,20 @@ install_data(
   rename: '@0@-symbolic.svg'.format(application_id)
 )
 
-install_data('org.gnome.Connections.gschema.xml',
-  install_dir: join_paths(get_option('datadir'), 'glib-2.0/schemas')
+schema_conf = configuration_data()
+schema_conf.set('app-id', application_id)
+schema_conf.set('settings-path', '/org/gnome/Connections' + (profile == '' ? '/' : '/Devel/'))
+configure_file(
+  input: 'org.gnome.Connections.gschema.xml.in',
+  output: application_id + '.gschema.xml',
+  configuration: schema_conf,
+  install_dir: join_paths(get_option('datadir'), 'glib-2.0/schemas'),
 )
 
 compile_schemas = find_program('glib-compile-schemas', required: false)
 if compile_schemas.found()
   test('Validate schema file', compile_schemas,
-    args: ['--strict', '--dry-run', meson.current_source_dir()]
+    args: ['--strict', '--dry-run', meson.current_build_dir()]
   )
 endif
 

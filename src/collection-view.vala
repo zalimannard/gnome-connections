@@ -21,82 +21,77 @@
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/collection-view.ui")]
-    public class CollectionView : Gtk.ScrolledWindow {
+    public class CollectionView : Gtk.Box {
         [GtkChild]
-        private unowned Gtk.FlowBox flowbox; 
+        private unowned Gtk.GridView gridview;
+        [GtkChild]
+        private unowned Gtk.PopoverMenu gridview_popover;
         [GtkChild]
         public unowned Gtk.SearchBar search_bar;
         [GtkChild]
         private unowned Gtk.SearchEntry search_entry;
 
-        private Connections.ActionsPopover popover;
+        private Connections.ActionsPopover popover_wrapper;
+        private ListModel model;
+        private CollectionViewFilter filter;
 
         construct {
-            popover = new Connections.ActionsPopover ();
+            popover_wrapper = new Connections.ActionsPopover ();
+            this.insert_action_group ("connection", popover_wrapper.action_group);
 
-            flowbox.set_filter_func (model_filter);
+            var factory = new Gtk.SignalListItemFactory ();
+            factory.bind.connect (bind_cb);
+            gridview.set_factory (factory);
+
+            filter = new CollectionViewFilter ();
         }
 
         public void bind_model (ListModel model) {
-            flowbox.bind_model (model, create_child);
+            this.model = model;
+            var filter_model = new Gtk.FilterListModel(model, filter);
+            var no_select_model = new Gtk.NoSelection(filter_model);
+            gridview.set_model (no_select_model);
         }
 
-        private Gtk.Widget create_child (Object item) {
-            var child = new Gtk.FlowBoxChild (); 
-            child.halign = Gtk.Align.START;
+        public void bind_cb (Object object) {
+            var item = (Gtk.ListItem) object;
+            var conn = item.get_item ();
+            var box = new CollectionViewChild (conn as Connection);
+            box.child_click.released.connect (on_button_release_event);
 
-            var box = new CollectionViewChild (item as Connection);
-            child.add (box);
+            item.set_child(box);
+        }
 
-            return child;
+        private void on_button_release_event (Gtk.GestureClick source, int n_press, double x, double y) {
+            var child = source.get_widget() as CollectionViewChild;
+
+            if (child != null) {
+                launch_context_popover_for_child (child);
+            }
         }
 
         [GtkCallback]
-        private void on_child_activated (Gtk.FlowBoxChild child) {
-            var item = child.get_child () as CollectionViewChild;
+        private void on_child_activated (uint position) {
+            var item = model.get_item(position) as Connection;
             if (item == null)
                 return;
 
-            Application.application.open_connection (item.connection);
-        } 
-
-        [GtkCallback]
-        private bool on_button_release_event (Gdk.EventButton event) { 
-            if (event.type != Gdk.EventType.BUTTON_RELEASE || event.button != 3)
-                return false;
-
-            var child = flowbox.get_child_at_pos ((int) event.x, (int) event.y);
-
-            return launch_context_popover_for_child (child);
+            Application.application.open_connection (item);
         }
 
-        private bool launch_context_popover_for_child (Gtk.FlowBoxChild child) {
-            var item = child.get_child () as CollectionViewChild;
-            if (item == null)
-                return false;
-
-            popover.update_for_item (item.connection);
-            popover.set_relative_to (item.thumbnail);
-            popover.show ();
+        internal bool launch_context_popover_for_child (CollectionViewChild child) {
+            popover_wrapper.update_for_item (child.connection);
+            Graphene.Rect rect;
+            child.thumbnail.compute_bounds (this, out rect);
+            gridview_popover.set_pointing_to ({ (int) rect.get_x(), (int) rect.get_y(), (int) rect.get_width(), (int) rect.get_height() });
+            gridview_popover.show ();
 
             return true;
         }
 
-        private bool model_filter (Gtk.FlowBoxChild child) {
-            if (child == null)
-                return false;
-
-            var item = child.get_child () as CollectionViewChild;
-            if (item == null)
-                return false;
-
-            return item.connection.uri.contains (search_entry.text) ||
-                   item.connection.display_name.contains (search_entry.text);
-        }
-
         [GtkCallback]
         private void on_search_changed () {
-            flowbox.invalidate_filter ();
+            filter.change_filter(search_entry.text);
         }
     }
 }

@@ -23,73 +23,59 @@ using Vnc;
 
 namespace Connections {
     private class VncConnection : Connection {
-        private Gtk.Window sidecar_vnc_window;
-        private Gtk.Clipboard clipboard;
+        private VncDisplay display;
 
-        private Vnc.Display display;
         public override Gtk.Widget widget {
-            set {
-                display = value as Vnc.Display;
-            }
-
             get {
-                if (sidecar_vnc_window.get_child () != null)
-                    sidecar_vnc_window.remove (display);
-
                 return display as Gtk.Widget;
             }
         }
 
         protected override Gdk.Pixbuf? thumbnail {
-            set {
-                return;
-            }
-
             owned get {
-                return display.get_pixbuf ();
+                return Rdw.shot_widget (display);
             }
         }
 
         public override bool scaling {
             set {
-                display.set_scaling (value);
+                display.scaling = value;
             }
 
             get {
-                return display.get_scaling ();
+                return display.scaling;
             }
         }
 
         public bool view_only {
             set {
-                display.set_read_only (value);
+                display.read_only = value;
             }
 
             get {
-                return display.get_read_only ();
+                return display.read_only;
             }
         }
 
         public bool show_local_pointer {
             set {
-                display.set_pointer_local (value);
+                display.show_local_cursor = value;
             }
 
             get {
-                return display.get_pointer_local ();
+                return display.show_local_cursor;
             }
         }
 
         private bool _enable_audio = true;
         public bool enable_audio {
             set {
-                var connection = display.get_connection ();
                 _enable_audio = value;
 
                 if (_enable_audio)
-                    connection.audio_enable ();
+                    display.connection.audio_enable ();
                 else
-                    connection.audio_disable ();
+                    display.connection.audio_disable ();
             }
 
             get {
@@ -98,32 +84,16 @@ namespace Connections {
         }
 
         public override int port { get; protected set; default = 5900; }
-        public string bandwidth { get; set; default = "hight-quality"; }
-        public string scale_mode { get; set; default = "fit-window"; }
 
         construct {
-            display = new Vnc.Display ();
-            display.set_keyboard_grab (true);
-            display.set_pointer_grab (true);
-            display.set_force_size (false);
-            display.set_keep_aspect_ratio (true);
+            display = new VncDisplay ();
 
-            dispose_display ();
+            display.connection.vnc_error.connect (on_connection_error_cb);
+            display.connection.vnc_initialized.connect (() => { show (); });
+            display.connection.vnc_auth_credential.connect (on_vnc_auth_credential_cb);
+            display.connection.vnc_auth_failure.connect (on_vnc_auth_failure_cb);
 
-            clipboard = Gtk.Clipboard.get_default (Application.application.main_window.get_display ());
-
-            display.vnc_error.connect (on_connection_error_cb);
-            display.vnc_initialized.connect (() => { show (); });
-            display.vnc_auth_credential.connect (on_vnc_auth_credential_cb);
-            display.vnc_auth_failure.connect (on_vnc_auth_failure_cb);
-            display.size_allocate.connect (scale);
-            display.vnc_server_cut_text.connect (on_vnc_server_cut_text_cb);
-            clipboard.owner_change.connect (on_owner_change_cb);
-
-            notify["scale-mode"].connect (scale);
-
-            var connection = display.get_connection ();
-            connection.set_audio_format (new Vnc.AudioFormat () {
+            display.connection.set_audio_format (new Vnc.AudioFormat () {
                 frequency = 44100,
                 nchannels = 2
             });
@@ -194,28 +164,17 @@ namespace Connections {
             }
             connected = true;
 
-            display.set_credential (DisplayCredential.USERNAME, username);
-            display.set_credential (DisplayCredential.PASSWORD, password);
-            display.set_credential (DisplayCredential.CLIENTNAME, "connections");
+            display.connection.set_credential (ConnectionCredential.USERNAME, username);
+            display.connection.set_credential (ConnectionCredential.PASSWORD, password);
+            display.connection.set_credential (ConnectionCredential.CLIENTNAME, "connections");
 
-            display.open_host (host, port.to_string ());
+            display.open_host (host, port);
         }
 
         public override void disconnect_it () {
-            if (display.is_open ())
-                display.close ();
+            if (display.connection.is_open ())
+                display.connection.shutdown ();
             connected = false;
-        }
-
-        public override void dispose_display () {
-            /* The Vnc.Display widget doesn't like not having a realized window.
-             * so we pack it on a temporary window for initialization and for
-             * when the connection persists but the display is not being presented. */
-            if (sidecar_vnc_window == null)
-                sidecar_vnc_window = new Gtk.Window ();
-
-            sidecar_vnc_window.add (display);
-            display.realize ();
         }
 
         public override void send_keys (uint[] keyvals) {
@@ -224,20 +183,20 @@ namespace Connections {
 
         private void on_vnc_auth_credential_cb (ValueArray creds) {
             foreach (var cred in creds) {
-                var credential = (DisplayCredential) cred;
+                var credential = (ConnectionCredential) cred;
 
                 switch (credential) {
-                case DisplayCredential.USERNAME:
+                case ConnectionCredential.USERNAME:
                     need_username = true;
                     handle_auth ();
                     break;
 
-                case DisplayCredential.PASSWORD:
+                case ConnectionCredential.PASSWORD:
                     need_password = true;
                     handle_auth ();
                     break;
 
-                case DisplayCredential.CLIENTNAME:
+                case ConnectionCredential.CLIENTNAME:
                     break;
 
                 default:
@@ -247,7 +206,6 @@ namespace Connections {
             }
 
             disconnect_it ();
-            connected = false;
         }
 
         private void on_vnc_auth_failure_cb (string reason) {
@@ -255,57 +213,11 @@ namespace Connections {
 
             auth_failed (reason);
         }
-
-        private void on_vnc_server_cut_text_cb (string message) {
-            if (view_only)
-                return;
-
-            clipboard.set_text (message, message.length);
-            clipboard.store ();
-        }
-
-        private void on_owner_change_cb () {
-            if (!connected || view_only)
-                return;
-
-            string message = clipboard.wait_for_text ();
-            if (message != null)
-                display.client_cut_text (message);
-        }
-
-        public void scale () {
-            if (!display.is_open ())
-                return;
-
-            display.scaling = display.expand = false;
-
-            switch (scale_mode) {
-                case "resize-desktop":
-                    resize_desktop_to_window ();
-                    break;
-                case "fit-window":
-                    scale_to_fit_window ();
-                    break;
-                case "original":
-                    scale_to_original_size ();
-                    break;
-            }
-        }
-
-        private void resize_desktop_to_window () {
-            display.set_allow_resize (true);
-        }
-
-        private void scale_to_fit_window () {
-            display.scaling = display.hexpand = true;
-            display.width_request = display.height_request = 0;
-            display.set_allow_resize (false);
-        }
-
-        private void scale_to_original_size () {
-            display.width_request = display.width;
-            display.height_request = display.height;
-            display.set_allow_resize (false);
-        }
     }
+
+     private class VncDisplay : RdwVnc.Display {
+         public void open_host (string host, int port) {
+             connection.open_host (host, port.to_string ());
+         }
+     }
 }

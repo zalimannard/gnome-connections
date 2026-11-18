@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="connections">
-	<schema id="org.gnome.Connections" path="/org/gnome/Connections/">
+	<schema id="@app-id@" path="@settings-path@">
       <key name="first-run" type="b">
         <default>true</default>
         <summary>First run</summary>

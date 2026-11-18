@@ -1,9 +1,12 @@
 // This file is part of GNOME Boxes. License: LGPLv2+
 using Gtk;
 
+[CCode (cname = "gtk_css_provider_load_from_string")]
+private extern void load_from_string (CssProvider provider, string data);
+
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/onboarding-dialog-page.ui")]
-    private class OnboardingDialogPage : Gtk.Box {
+    private class OnboardingDialogPage : Adw.Bin {
         [GtkChild]
         private unowned Label title_label;
         [GtkChild]
@@ -37,12 +40,10 @@ namespace Connections {
               }
             """.printf (image);
 
-            try {
-                provider.load_from_data (css);
-                get_style_context ().add_provider (provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
-            } catch (GLib.Error error) {
-                warning ("Failed to load CSS: %s", error.message);
-            }
+            // FIXME: provider.load_from_string (css)
+            load_from_string (provider, css);
+
+            StyleContext.add_provider_for_display (get_display(), provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
         }
     }
 }

@@ -1,88 +1,130 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <requires lib="gtk+" version="3.20"/>
-    <template class="ConnectionsWindow" parent="GtkApplicationWindow">
-      <property name="title" translatable="yes">Connections</property>
-      <property name="resizable">True</property>
-      <signal name="key-press-event" after="yes" handler="on_key_pressed"/>
-      <signal name="delete-event" handler="on_delete_event"/>
-      <signal name="configure-event" handler="on_configure_event"/>
+  <requires lib="gtk" version="4.0"/>
+  <template class="ConnectionsWindow" parent="AdwApplicationWindow">
+    <property name="default-width">800</property>
+    <property name="default-height">480</property>
+    <signal name="notify::default-width" handler="on_size_changed"/>
+    <signal name="notify::default-height" handler="on_size_changed"/>
+    <property name="content">
+      <object class="AdwToastOverlay" id="toast_overlay">
+        <property name="child">
+          <object class="AdwNavigationView" id="navigation_view">
+            <property name="animate-transitions">false</property>
+            <child>
+              <object class="AdwNavigationPage">
+                <property name="title" translatable="yes">Connections</property>
+                <property name="tag">page-1</property>
+                <property name="child">
+                  <object class="AdwToolbarView">
+                    <child type="top">
+                      <object class="AdwHeaderBar">
+                        <child>
+                          <object class="GtkMenuButton" id="new_button">
+                            <property name="popover">assistant</property>
+                            <property name="icon-name">list-add-symbolic</property>
+                          </object>
+                        </child>
+                        <child type="end">
+                          <object class="GtkMenuButton" id="main_menu_button">
+                            <property name="menu_model">main_menu_model</property>
+                            <property name="icon-name">open-menu-symbolic</property>
+                          </object>
+                        </child>
+                        <child type="end">
+                          <object class="GtkToggleButton" id="search_button">
+                            <property name="visible">0</property>
+                            <property name="use-underline">1</property>
+                            <property name="valign">center</property>
+                            <property name="icon-name">edit-find-symbolic</property>
+                            <style>
+                              <class name="image-button"/>
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <property name="content">
+                      <object class="GtkStack" id="collection_stack">
+                        <child>
+                          <object class="AdwStatusPage" id="empty_view">
+                            <property name="title" translatable="1">Welcome to Connections</property>
+                            <property name="description" translatable="1">Click the add button to create your first connection.</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="ConnectionsCollectionView" id="collection_view"/>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwNavigationPage" id="display_page">
+                <property name="title" translatable="yes">Connections</property>
+                <property name="tag">page-2</property>
+                <property name="child">
+                  <object class="AdwToolbarView" id="remote_toolbar">
+                    <child type="top">
+                      <object class="AdwHeaderBar">
+                        <child type="end">
+                          <object class="GtkMenuButton" id="display_menu_button">
+                            <property name="menu_model">display_menu_model</property>
+                            <property name="icon-name">view-more-symbolic</property>
+                          </object>
+                        </child>
+                        <child type="end">
+                          <object class="GtkButton" id="disconnect_button">
+                            <property name="icon-name">system-shutdown-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Disconnect</property>
+                            <signal name="clicked" handler="disconnect_button_clicked"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <property name="content">
+                      <object class="ConnectionsDisplayView" id="display_view"/>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
 
-      <child type="titlebar">
-        <object class="ConnectionsTopbar" id="topbar">
-          <property name="visible">True</property>
-        </object>
-      </child>
+  <menu id="main_menu_model">
+    <item>
+      <attribute name="action">win.show-help-overlay</attribute>
+      <attribute name="label" translatable="yes">Keyboard Shortcuts</attribute>
+    </item>
+    <item>
+      <attribute name="action">app.help</attribute>
+      <attribute name="label" translatable="yes">Help</attribute>
+    </item>
+    <item>
+      <attribute name="action">app.about</attribute>
+      <attribute name="label" translatable="yes">About Connections</attribute>
+    </item>
+  </menu>
+  <menu id="display_menu_model">
+    <item>
+      <attribute name="action">display.take_screenshot</attribute>
+      <attribute name="label" translatable="yes">Take Screenshot</attribute>
+    </item>
+    <item>
+      <attribute name="action">display.fullscreen</attribute>
+      <attribute name="label" translatable="yes">Fullscreen</attribute>
+    </item>
+    <item>
+      <attribute name="action">display.properties</attribute>
+      <attribute name="label" translatable="yes">Properties</attribute>
+    </item>
+  </menu>
 
-      <child>
-        <object class="GtkBox">
-          <property name="visible">True</property>
-          <property name="orientation">vertical</property>
-  
-          
-          <child>
-            <object class="GtkSearchBar" id="search_bar">
-              <property name="visible">True</property>
-            </object>
-          </child>
-
-          <child>
-            <object class="GtkOverlay" id="notification_overlay">
-              <property name="visible">True</property>
-
-              <child type="overlay">
-                <object class="ConnectionsNotificationsBar" id="notifications_bar">
-                  <property name="visible">True</property>
-                </object>
-              </child>
-
-              <child>
-                <object class="GtkStack" id="stack">
-                  <property name="visible">True</property>
-
-                  <child>
-                    <object class="ConnectionsCollectionView" id="collection_view">
-                      <property name="visible">True</property>
-                    </object>
-                  </child>
-
-                  <child>
-                    <object class="HdyStatusPage" id="empty_view">
-                      <property name="visible">True</property>
-                      <property name="title" translatable="yes">Welcome to Connections</property>
-                      <property name="description" translatable="yes">Click the add button to create your first connection</property>
-                    </object>
-                  </child>
-
-                  <child>
-                    <object class="ConnectionsDisplayView" id="display_view">
-                      <property name="visible">True</property>
-                    </object>
-                  </child>
-
-                  <child>
-                    <object class="GtkBox" id="loading_view">
-                      <property name="visible">True</property>
-                      <property name="expand">True</property>
-
-                      <child>
-                        <object class="GtkSpinner">
-                          <property name="visible">True</property>
-                          <property name="active">True</property>
-                          <property name="width-request">32</property>
-                          <property name="height-request">32</property>
-                        </object>
-                        <packing>
-                          <property name="expand">True</property>
-                        </packing>
-                      </child>
-                    </object>
-                  </child>
-                </object>
-              </child>
-            </object>
-          </child>
-        </object>
-      </child>
-    </template>
-  </interface>
+  <object class="ConnectionsAssistant" id="assistant"/>
+</interface>

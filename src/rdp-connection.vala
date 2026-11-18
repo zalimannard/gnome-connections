@@ -21,10 +21,10 @@
 
 namespace Connections {
     private class RdpConnection : Connection {
-        private FrdpDisplay display;
+        private GtkFrdp.Display display;
         public override Gtk.Widget widget {
             set {
-                display = value as FrdpDisplay;
+                display = value as GtkFrdp.Display;
             }
 
             get {
@@ -33,45 +33,45 @@ namespace Connections {
         }
 
         protected override Gdk.Pixbuf? thumbnail {
-            set {
-                return;
-            }
-
             owned get {
-                Gtk.Allocation alloc;
-                widget.get_allocation (out alloc);
+                var renderer = display.get_native ()?.get_renderer ();
+                if (!connected || !display.get_mapped () || renderer == null)
+                    return null;
 
-                var surface = new Cairo.ImageSurface (ARGB32, alloc.width, alloc.height);
-                var context = new Cairo.Context (surface);
-                widget.draw (context);
+                var width = display.get_width ();
+                var height = display.get_height ();
+                if (width <= 0 || height <= 0)
+                    return null;
 
-                return Gdk.pixbuf_get_from_surface (surface, 0, 0, alloc.width, alloc.height);
+                var paintable = new Gtk.WidgetPaintable (display);
+                var snapshot = new Gtk.Snapshot ();
+                paintable.snapshot (snapshot, width, height);
+                var node = snapshot.free_to_node ();
+                if (node == null)
+                    return null;
+
+                return Gdk.pixbuf_get_from_texture (renderer.render_texture (node, null));
             }
         }
 
+        private bool fit_window = true;
         public override bool scaling {
+            get { return fit_window; }
             set {
-                display.set_scaling (value);
-            }
-
-            get {
-                if (!connected)
-                    return true;
-
-                return display.scaling;
+                fit_window = value;
+                display.scaling = value;
             }
         }
 
         public override int port { get; protected set; default = 3389; }
-        public bool resize_supported { get; protected set; default = false; }
-        public string scale_mode { get; set; default = "fit-window"; }
-        protected bool connecting = false;
+        private bool connecting;
+        private bool disconnecting;
+        private Cancellable? credential_lookup;
+        private bool remember_credentials;
 
         construct {
-            display = new FrdpDisplay ();
+            display = new GtkFrdp.Display ();
             display.hexpand = display.vexpand = true;
-            display.bind_property ("username", this, "username", BindingFlags.BIDIRECTIONAL);
-            display.bind_property ("password", this, "password", BindingFlags.BIDIRECTIONAL);
 
             display.rdp_error.connect (on_rdp_connection_error_cb);
             display.rdp_connected.connect (on_rdp_connection_connected_cb);
@@ -79,31 +79,30 @@ namespace Connections {
             display.rdp_needs_authentication.connect (on_rdp_auth_credential_cb);
             display.rdp_needs_certificate_verification.connect (on_rdp_certificate_verification_cb);
             display.rdp_needs_certificate_change_verification.connect (on_rdp_certificate_change_verification_cb);
-            display.rdp_auth_failure.connect (auth_failed);
-            display.size_allocate.connect (scale);
+            display.rdp_auth_failure.connect ((reason) => {
+                if (!disconnecting)
+                    auth_failed (reason);
+            });
 
-            notify["scale-mode"].connect (scale);
-            display.notify["resize-supported"].connect (update_resize_supported);
-
-            need_username = need_password = need_domain = true;
-
-            certificate_verified = false;
-            certificate_verification_complete.connect (update_display_verified);
-            certificate_change_verified = false;
-            certificate_change_verification_complete.connect (update_display_change_verified);
-            authentication_complete.connect (update_display_authenticated);
         }
 
-        private void update_display_verified () {
-            display.certificate_verify_ex_finish (certificate_verified ? 1 : 0);
-        }
+        public static Uri? parse_address (string address) {
+            var text = address.strip ();
+            if (!text.contains ("://"))
+                text = "rdp://" + text;
 
-        private void update_display_change_verified () {
-            display.certificate_change_verify_ex_finish (certificate_change_verified ? 1 : 0);
-        }
+            try {
+                var uri = Uri.parse (text, UriFlags.NONE);
+                if (uri.get_scheme () == "rdp" && uri.get_host () != null && uri.get_host () != "" &&
+                    uri.get_port () != 0 && uri.get_port () <= 65535 && uri.get_userinfo () == null &&
+                    (uri.get_path () == "" || uri.get_path () == "/") &&
+                    uri.get_query () == null && uri.get_fragment () == null)
+                    return uri;
+            } catch (UriError error) {
+                debug ("Invalid RDP address: %s", error.message);
+            }
 
-        private void update_display_authenticated () {
-            display.authenticate_finish (username, password, domain);
+            return null;
         }
 
         public RdpConnection (string uuid) {
@@ -126,125 +125,134 @@ namespace Connections {
                 return;
             }
 
-            connecting = true;
-
             if (connected) {
                 show ();
 
+                return;
+            }
+
+            connecting = true;
+            credential_lookup = new Cancellable ();
+            open_display.begin (credential_lookup);
+        }
+
+        private async void open_display (Cancellable cancellable) {
+            if (username == null)
+                yield load_auth_credentials (cancellable);
+            if (cancellable.is_cancelled ())
+                return;
+
+            credential_lookup = null;
+            display.username = username;
+            display.password = password;
+            display.domain = domain;
+            display.open_host (host, (uint) port);
+        }
+
+        public override void disconnect_it () {
+            if (credential_lookup != null) {
+                credential_lookup.cancel ();
+                credential_lookup = null;
                 connecting = false;
                 return;
             }
 
-            display.open_host (host, port);
-
-            connecting = false;
-        }
-
-        public override void disconnect_it () {
-            if (connected) {
+            if ((connected || connecting) && !disconnecting) {
+                disconnecting = true;
                 display.close ();
-                connected = false;
             }
         }
 
-        public override void dispose_display () {
-        }
-
-        public override void send_keys (uint[] keyvals) {
-        }
-
         private void on_rdp_auth_credential_cb () {
-            handle_auth ();
+            var window = Application.application.main_window;
+            if (disconnecting || window == null) {
+                display.authenticate_finish (null, null, null);
+                return;
+            }
+
+            window.connection_dialogs.authenticate (get_visible_name (), (name, secret, realm, remember) => {
+                if (name != null) {
+                    username = name;
+                    password = secret;
+                    domain = realm == "" ? null : realm;
+                    remember_credentials = remember;
+                } else {
+                    disconnecting = true;
+                }
+
+                display.authenticate_finish (name, secret, name != null ? domain : null);
+            });
         }
 
         private void on_rdp_certificate_verification_cb (string  host,
                                                          uint    port,
                                                          string? common_name,
-                                                         string  subject,
-                                                         string  issuer,
-                                                         string  fingerprint,
+                                                         string? subject,
+                                                         string? issuer,
+                                                         string? fingerprint,
                                                          uint    flags) {
-            handle_certificate_verification (subject, issuer, fingerprint);
+            var window = Application.application.main_window;
+            if (disconnecting || window == null) {
+                display.certificate_verify_ex_finish (0);
+                return;
+            }
+
+            window.connection_dialogs.verify_certificate (get_visible_name (), fingerprint, null, false, (accepted) => {
+                if (!accepted)
+                    disconnecting = true;
+                display.certificate_verify_ex_finish (accepted ? 1 : 0);
+            });
         }
 
         private void on_rdp_certificate_change_verification_cb (string  host,
                                                                 uint    port,
                                                                 string? common_name,
-                                                                string  new_subject,
-                                                                string  new_issuer,
-                                                                string  new_fingerprint,
-                                                                string  old_subject,
-                                                                string  old_issuer,
-                                                                string  old_fingerprint,
+                                                                string? new_subject,
+                                                                string? new_issuer,
+                                                                string? new_fingerprint,
+                                                                string? old_subject,
+                                                                string? old_issuer,
+                                                                string? old_fingerprint,
                                                                 uint    flags) {
-            handle_certificate_change_verification (new_subject,
-                                                    new_issuer,
-                                                    new_fingerprint,
-                                                    old_subject,
-                                                    old_issuer,
-                                                    old_fingerprint);
+            var window = Application.application.main_window;
+            if (disconnecting || window == null) {
+                display.certificate_change_verify_ex_finish (0);
+                return;
+            }
+
+            window.connection_dialogs.verify_certificate (get_visible_name (), new_fingerprint, old_fingerprint, true, (accepted) => {
+                if (!accepted)
+                    disconnecting = true;
+                display.certificate_change_verify_ex_finish (accepted ? 1 : 0);
+            });
         }
 
         private void on_rdp_connection_error_cb (string reason) {
-            disconnect_it ();
-
-            delete_auth_credentials.begin ();
-            username = password = null;
-
-            on_connection_error_cb (reason);
+            if (!disconnecting)
+                on_connection_error_cb (reason);
         }
 
         private void on_rdp_connection_connected_cb () {
-            connected = true;
-            scaling = true;
+            if (disconnecting)
+                return;
 
-            display.grab_focus ();
+            connecting = false;
+            connected = true;
+            display.scaling = scaling;
+            if (remember_credentials) {
+                store_auth_credentials ();
+                remember_credentials = false;
+            }
+
             show ();
+            display.grab_focus ();
         }
 
         private void on_rdp_connection_disconnected_cb () {
-            Application.application.main_window.show_collection_view ();
+            connecting = false;
+            disconnecting = false;
             connected = false;
+            Application.application.main_window?.show_collection_view (this);
         }
-
-        public void scale () {
-            if (!display.is_open ())
-                return;
-
-            display.scaling = display.expand = false;
-
-            switch (scale_mode) {
-                case "resize-desktop":
-                    resize_desktop_to_window ();
-                    break;
-                case "fit-window":
-                    scale_to_fit_window ();
-                    break;
-                case "original":
-                    scale_to_original_size ();
-                    break;
-            }
-        }
-
-        private void resize_desktop_to_window () {
-            display.allow_resize = true;
-        }
-
-        private void scale_to_fit_window () {
-            display.scaling = display.hexpand = true;
-            display.width_request = display.height_request = 0;
-            display.allow_resize = false;
-        }
-
-        private void scale_to_original_size () {
-            display.allow_resize = false;
-        }
-
-        private void update_resize_supported () {
-            resize_supported = display.resize_supported;
-        }
-    }
-
-    private class FrdpDisplay : Frdp.Display {
     }
 }

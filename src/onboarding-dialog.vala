@@ -20,11 +20,11 @@
  */
 
 using Gtk;
-using Hdy;
+using Adw;
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/onboarding-dialog.ui")]
-    private class OnboardingDialog : Hdy.Window {
+    private class OnboardingDialog : Adw.Window {
         [GtkChild]
         private unowned Carousel paginator;
         [GtkChild]
@@ -36,11 +36,19 @@ namespace Connections {
 
         private GLib.List<unowned OnboardingDialogPage> pages;
 
+        static construct {
+            add_binding (Gdk.Key.Escape, 0, (widget, args) => {
+                ((Adw.Window) widget).close();
+                return true;
+            }, null);
+        }
+
         construct {
             pages = new GLib.List<unowned OnboardingDialogPage> ();
 
             OnboardingDialogPage? onboarding_page = null;
-            foreach (var page in paginator.get_children ()) {
+            for (var i = 0; i < paginator.get_n_pages(); i++) {
+                var page = paginator.get_nth_page(i);
                 assert (page is OnboardingDialogPage);
 
                 onboarding_page = page as OnboardingDialogPage;
@@ -55,22 +63,12 @@ namespace Connections {
         }
 
         [GtkCallback]
-        private bool on_key_pressed (Gtk.Widget widget, Gdk.EventKey event) {
-            if (event.keyval == Gdk.Key.Escape) {
-                close ();
-                return true;
-            }
-
-            return false;
-        }
-
-        [GtkCallback]
         private void on_next_button_clicked () {
             var index = (int) Math.round (paginator.position) + 1;
             if (index >= pages.length ())
                 return;
 
-            paginator.scroll_to (pages.nth_data (index));
+            paginator.scroll_to (pages.nth_data (index), true);
         }
 
         [GtkCallback]
@@ -79,7 +77,7 @@ namespace Connections {
             if (index < 0)
                 return;
 
-            paginator.scroll_to (pages.nth_data (index));
+            paginator.scroll_to (pages.nth_data (index), true);
         }
 
         [GtkCallback]

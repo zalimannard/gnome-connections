@@ -20,530 +20,105 @@
  */
 
 namespace Connections {
-    [GtkTemplate (ui = "/org/gnome/Connections/ui/dialog.ui")]
-    private class DialogsWindow : Hdy.Window {
-        private bool change_verification;
-        private string certificate_fingerprint;
-        private string connection_name;
-        private bool certificate_verification_show_flag;
-        private bool certificate_change_verification_show_flag;
-        private bool authentication_show_flag;
-        private bool need_username;
-        private bool need_password;
-        private bool need_domain;
+    private class ConnectionDialogs : Object {
+        private weak Window window;
+        private weak Adw.AlertDialog? current_dialog;
 
-        [GtkChild]
-        public unowned Gtk.Stack content_stack;
+        public ConnectionDialogs (Window window) {
+            this.window = window;
+        }
 
-        [GtkChild]
-        public unowned Gtk.Stack header_stack;
+        public delegate void CertificateResponse (bool accepted);
+        public delegate void AuthenticationResponse (string? username, string? password, string? domain,
+                                                      bool remember);
 
-        [GtkChild]
-        private unowned Gtk.Label text_label;
+        public void dismiss () {
+            current_dialog?.force_close ();
+            current_dialog = null;
+        }
 
-        [GtkChild]
-        private unowned Gtk.Label fingerprint_value;
+        public void verify_certificate (string name, string? fingerprint, string? previous_fingerprint,
+                                        bool changed, owned CertificateResponse complete) {
+            string heading = changed ? _("Server Certificate Changed") : _("Verify Server Certificate");
+            string body = changed
+                ? _("The certificate for “%s” has changed. Check the new fingerprint with the server administrator before connecting.").printf (name)
+                : _("Check the certificate fingerprint for “%s” before trusting this server.").printf (name);
+            var dialog = new Adw.AlertDialog (heading, body);
+            var fingerprints = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            if (previous_fingerprint != null)
+                append_fingerprint (fingerprints, _("Previous fingerprint"), previous_fingerprint);
+            if (fingerprint != null)
+                append_fingerprint (fingerprints, _("Server fingerprint"), fingerprint);
 
-        [GtkChild]
-        private unowned Gtk.Label certificate_change_text_label;
-
-        [GtkChild]
-        private unowned Gtk.Button connect_button;
-
-        [GtkChild]
-        private unowned Gtk.Switch delete_local_certificate_switch;
-
-        [GtkChild]
-        private unowned Gtk.Image show_password_icon;
-
-        [GtkChild]
-        private unowned Gtk.Entry username_entry;
-
-        [GtkChild]
-        private unowned Gtk.Entry password_entry;
-
-        [GtkChild]
-        private unowned Gtk.Entry domain_entry;
-
-        [GtkChild]
-        private unowned Gtk.Label authentication_text;
-
-        [GtkChild]
-        private unowned Hdy.HeaderBar dialog_headerbar;
-
-        [GtkChild]
-        private unowned Hdy.ActionRow username_row;
-
-        [GtkChild]
-        private unowned Hdy.ActionRow password_row;
-
-        [GtkChild]
-        private unowned Hdy.ActionRow domain_row;
-
-        [GtkChild]
-        private unowned Gtk.Button show_password_button;
-
-        [GtkChild]
-        private unowned Gtk.MenuButton help_domain_button;
-
-        [GtkChild]
-        private unowned Gtk.Button cancel_authentication_button;
-
-        [GtkChild]
-        private unowned Gtk.Button authenticate_authentication_button;
-
-        private Mutex mutex;
-
-        construct {
-            valign = Gtk.Align.START;
-            halign = Gtk.Align.CENTER;
-
-            certificate_verification_show_flag = false;
-            certificate_change_verification_show_flag = false;
-            authentication_show_flag = false;
-            mutex = Mutex ();
-
-            try {
-                var style_provider = new Gtk.CssProvider ();
-                var css_style = "button#authenticate_button { border-radius: 0px; border-bottom: 0px; border-right: 0px; }
-                                 button#cancel_button { border-radius: 0px; border-bottom: 0px; border-left: 0px; border-right: 0px; }";
-                style_provider.load_from_data (css_style, css_style.length);
-                Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (),
-                                                          style_provider,
-                                                          Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-            } catch (GLib.Error error) {
-                warning ("Failed to load CSS: %s", error.message);
-            }
-
-            Timeout.add (50, check_show_flags);
-
-            delete_event.connect (hide_when_delete);
-
-            // Set up proper focus chain: username_entry -> password_entry -> show_password_button ->
-            // domain_entry -> help_domain_button -> authenticate_authentication_button -> cancel_authentication_button
-            username_entry.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                        if (password_row.visible) {
-                            password_entry.grab_focus ();
-                        } else if (domain_row.visible) {
-                            domain_entry.grab_focus ();
-                        } else {
-                            authenticate_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                        cancel_authentication_button.grab_focus ();
-                        return true;
-                    default:
-                        return false;
-                }
+            dialog.extra_child = fingerprints;
+            dialog.add_response ("cancel", _("Cancel"));
+            dialog.add_response ("trust", _("Trust and Connect"));
+            dialog.set_response_enabled ("trust", fingerprint != null && fingerprint != "");
+            dialog.set_response_appearance ("trust", changed ? Adw.ResponseAppearance.DESTRUCTIVE
+                                                            : Adw.ResponseAppearance.SUGGESTED);
+            dialog.response.connect ((response) => {
+                current_dialog = null;
+                complete (response == "trust");
             });
+            current_dialog = dialog;
+            dialog.present (window);
+        }
 
-            password_entry.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                        show_password_button.grab_focus ();
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                        if (username_row.visible) {
-                            username_entry.grab_focus ();
-                        } else {
-                            cancel_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    default:
-                        return false;
-                }
+        private void append_fingerprint (Gtk.Box box, string title, string fingerprint) {
+            var label = new Gtk.Label (title);
+            label.xalign = 0;
+            label.add_css_class ("heading");
+            box.append (label);
+
+            var bytes = fingerprint.up ().split (":");
+            var lines = new StringBuilder ();
+            for (int i = 0; i < bytes.length; i++) {
+                if (i != 0)
+                    lines.append (i % 8 == 0 ? ":\n" : ":");
+                lines.append (bytes[i]);
+            }
+
+            var value = new Gtk.Label (lines.str);
+            value.xalign = 0;
+            value.wrap = true;
+            value.wrap_mode = Pango.WrapMode.CHAR;
+            value.max_width_chars = 48;
+            value.selectable = true;
+            value.add_css_class ("monospace");
+            box.append (value);
+        }
+
+        public void authenticate (string name, owned AuthenticationResponse complete) {
+            var dialog = new Adw.AlertDialog (_("Sign In"), _("Enter your credentials for “%s”.").printf (name));
+            var entries = new Adw.PreferencesGroup ();
+            var username = new Adw.EntryRow () { title = _("Username"), activates_default = true };
+            var password = new Adw.PasswordEntryRow () { title = _("Password"), activates_default = true };
+            var domain = new Adw.EntryRow () { title = _("Domain (optional)"), activates_default = true };
+            var remember = new Adw.SwitchRow () { title = _("Remember password") };
+            entries.add (username);
+            entries.add (password);
+            entries.add (domain);
+            entries.add (remember);
+
+            dialog.extra_child = entries;
+            dialog.add_response ("cancel", _("Cancel"));
+            dialog.add_response ("connect", _("Connect"));
+            dialog.set_response_appearance ("connect", Adw.ResponseAppearance.SUGGESTED);
+            dialog.set_response_enabled ("connect", false);
+            dialog.default_response = "connect";
+            username.changed.connect (() => {
+                dialog.set_response_enabled ("connect", username.text.strip () != "");
             });
-
-            show_password_button.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                        if (domain_row.visible) {
-                            domain_entry.grab_focus ();
-                        } else {
-                            authenticate_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                        password_entry.grab_focus ();
-                        return true;
-                    default:
-                        return false;
-                }
+            dialog.response.connect ((response) => {
+                current_dialog = null;
+                if (response == "connect")
+                    complete (username.text, password.text, domain.text, remember.active);
+                else
+                    complete (null, null, null, false);
             });
-
-            domain_entry.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                        help_domain_button.grab_focus ();
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                        if (password_row.visible) {
-                            show_password_button.grab_focus ();
-                        } else if (username_row.visible) {
-                            username_entry.grab_focus ();
-                        } else {
-                            cancel_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-
-            help_domain_button.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                        authenticate_authentication_button.grab_focus ();
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                        domain_entry.grab_focus ();
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-
-            authenticate_authentication_button.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                    case Gtk.DirectionType.DOWN:
-                        cancel_authentication_button.grab_focus ();
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                    case Gtk.DirectionType.UP:
-                        if (domain_row.visible) {
-                            help_domain_button.grab_focus ();
-                        } else if (password_row.visible) {
-                            show_password_button.grab_focus ();
-                        } else if (username_row.visible) {
-                            username_entry.grab_focus ();
-                        } else {
-                            cancel_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-
-            cancel_authentication_button.focus.connect ((direction) => {
-                switch (direction) {
-                    case Gtk.DirectionType.TAB_FORWARD:
-                    case Gtk.DirectionType.DOWN:
-                        // Cycle back to the first visible entry
-                        if (username_row.visible) {
-                            username_entry.grab_focus ();
-                        } else if (password_row.visible) {
-                            password_entry.grab_focus ();
-                        } else if (domain_row.visible) {
-                            domain_entry.grab_focus ();
-                        } else {
-                            authenticate_authentication_button.grab_focus ();
-                        }
-                        return true;
-                    case Gtk.DirectionType.TAB_BACKWARD:
-                    case Gtk.DirectionType.UP:
-                        authenticate_authentication_button.grab_focus ();
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-        }
-
-        bool check_show_flags () {
-            bool scvf, sccvf, saf;
-
-            mutex.lock ();
-
-            scvf = certificate_verification_show_flag;
-            if (certificate_verification_show_flag)
-                certificate_verification_show_flag = false;
-
-            sccvf = certificate_change_verification_show_flag;
-            if (certificate_change_verification_show_flag)
-                certificate_change_verification_show_flag = false;
-
-            saf = authentication_show_flag;
-            if (authentication_show_flag)
-                authentication_show_flag = false;
-
-            mutex.unlock ();
-
-            if (scvf) {
-                show_certificate_verification_real ();
-            }
-
-            if (sccvf) {
-                show_certificate_change_verification_real ();
-            }
-
-            if (saf) {
-                show_authentication_real ();
-            }
-
-            return true;
-        }
-
-        string split_fingerprint (string fingerprint) {
-            string[] fp = fingerprint.split (":");
-            string[] tmpv = {};
-
-            if (fp.length == 32) {
-                for (var i = 0 ; i < 4 ; i++) {
-                    tmpv += string.joinv (":", fp[i * 8: i * 8 + 4]) + "   " + string.joinv (":", fp[i * 8 + 4: i * 8 + 8]);
-                }
-                string fp2 = string.joinv ("\n", tmpv).up ();
-
-                return fp2;
-            } else {
-                return "";
-            }
-        }
-
-        public delegate void CertificateVerifyFunc (bool verified);
-        CertificateVerifyFunc certificate_verify_func;
-
-        private void show_certificate_verification_real () {
-            mutex.lock ();
-
-            text_label.label = _("Connecting to “%s” for the first time. To be sure you're connecting to the machine it claims to be, please verify the fingerprints match. This process is only done once.").printf (connection_name);
-
-            fingerprint_value.label = split_fingerprint (certificate_fingerprint);
-
-            mutex.unlock ();
-
-            content_stack.set_visible_child_name ("certificate-verification");
-            header_stack.set_visible_child_name ("verify-button-page");
-            content_stack.show ();
-            header_stack.show ();
-            dialog_headerbar.show ();
-            present ();
-        }
-
-        /* It is safe to call this from other threads as is usually the case. */
-        public void show_certificate_verification (string name,
-                                                   string fingerprint,
-                                                   owned CertificateVerifyFunc? certificate_verify_func_in) {
-            mutex.lock ();
-
-            change_verification = false;
-            connection_name = name.dup ();
-            certificate_fingerprint = fingerprint.dup ();
-            certificate_verify_func = certificate_verify_func_in;
-            certificate_verification_show_flag = true;
-
-            mutex.unlock ();
-        }
-
-        public delegate void CertificateChangeVerifyFunc (bool verified);
-        CertificateChangeVerifyFunc certificate_change_verify_func;
-        public void show_certificate_change_verification_real () {
-            mutex.lock ();
-
-            certificate_change_text_label.label = _("The remote server “%s” certificate doesn't match local copy. It may be someone's pretending to be the server.").printf (connection_name);
-
-            fingerprint_value.label = split_fingerprint (certificate_fingerprint);
-
-            mutex.unlock ();
-
-            content_stack.set_visible_child_name ("certificate-change-verification");
-            header_stack.set_visible_child_name ("connect-button-page");
-            content_stack.show ();
-            header_stack.show ();
-            dialog_headerbar.show ();
-            present ();
-        }
-
-        /* It is safe to call this from other threads as is usually the case. */
-        public void show_certificate_change_verification (string name,
-                                                          string fingerprint,
-                                                          owned CertificateChangeVerifyFunc? certificate_change_verify_func_in) {
-            mutex.lock ();
-
-            change_verification = true;
-            connection_name = name.dup ();
-            certificate_fingerprint = fingerprint.dup ();
-            certificate_change_verify_func = certificate_change_verify_func_in;
-            certificate_change_verification_show_flag = true;
-
-            mutex.unlock ();
-        }
-
-        public delegate void AuthenticationFunc (string username,
-                                                 string password,
-                                                 string domain);
-        AuthenticationFunc authentication_func;
-        public void show_authentication_real () {
-            mutex.lock ();
-
-            username_row.set_visible (need_username);
-            password_row.set_visible (need_password);
-            domain_row.set_visible (need_domain);
-
-            authentication_text.label = _("The remote server “%s” requires the following authentication details to continue to connect:").printf (connection_name);
-
-            mutex.unlock ();
-
-            content_stack.set_visible_child_name ("authentication");
-            content_stack.show ();
-            dialog_headerbar.hide ();
-            present ();
-
-            // Set focus to the first visible entry field
-            if (need_username) {
-                username_entry.grab_focus ();
-            } else if (need_password) {
-                password_entry.grab_focus ();
-            } else if (need_domain) {
-                domain_entry.grab_focus ();
-            }
-        }
-
-        /* It is safe to call this from other threads as is usually the case. */
-        public void show_authentication (string                    name,
-                                         bool                      need_username_in,
-                                         bool                      need_password_in,
-                                         bool                      need_domain_in,
-                                         owned AuthenticationFunc? authentication_func_in) {
-            mutex.lock ();
-
-            need_username = need_username_in;
-            need_password = need_password_in;
-            need_domain = need_domain_in;
-            connection_name = name.dup ();
-            authentication_func = authentication_func_in;
-            authentication_show_flag = true;
-
-            mutex.unlock ();
-        }
-
-        [GtkCallback]
-        private void cancel_connection () {
-            mutex.lock ();
-
-            if (change_verification) {
-                if (certificate_change_verify_func != null)
-                    certificate_change_verify_func (false);
-            } else {
-                if (certificate_verify_func != null)
-                    certificate_verify_func (false);
-            }
-
-            mutex.unlock ();
-
-            dismiss ();
-        }
-
-        [GtkCallback]
-        private void verify_button_clicked_cb () {
-            mutex.lock ();
-
-            if (change_verification) {
-                if (certificate_change_verify_func != null)
-                    certificate_change_verify_func (true);
-            } else {
-                if (certificate_verify_func != null)
-                    certificate_verify_func (true);
-            }
-
-            mutex.unlock ();
-
-            dismiss ();
-        }
-
-        [GtkCallback]
-        private void connect_button_clicked_cb () {
-            show_certificate_verification_real ();
-        }
-
-        [GtkCallback]
-        private void delete_local_certificate_switch_changed () {
-            connect_button.sensitive = delete_local_certificate_switch.active;
-        }
-
-        [GtkCallback]
-        private bool on_key_pressed (Gtk.Widget widget, Gdk.EventKey event) {
-            if (event.keyval == Gdk.Key.Escape) {
-                cancel_connection ();
-                return true;
-            }
-
-            return false;
-        }
-
-        [GtkCallback]
-        private void show_password_button_clicked () {
-            if (password_entry.visibility) {
-                show_password_icon.icon_name = "view-reveal-symbolic";
-                password_entry.visibility = false;
-            } else {
-                show_password_icon.icon_name = "user-not-tracked-symbolic";
-                password_entry.visibility = true;
-            }
-        }
-
-        [GtkCallback]
-        private void cancel_authentication_clicked () {
-            mutex.lock ();
-
-            hide ();
-
-            if (authentication_func != null) {
-                authentication_func ("", "", "");
-                authentication_func = null;
-            }
-
-            mutex.unlock ();
-
-            dismiss ();
-        }
-
-        [GtkCallback]
-        private void authenticate_button_clicked () {
-            mutex.lock ();
-
-            hide ();
-
-            if (authentication_func != null) {
-                authentication_func (username_entry.text, password_entry.text, domain_entry.text);
-                authentication_func = null;
-            }
-
-            mutex.unlock ();
-
-            dismiss ();
-        }
-
-        [GtkCallback]
-        private void on_username_entry_activated () {
-            authenticate_button_clicked ();
-        }
-
-        [GtkCallback]
-        private void on_password_entry_activated () {
-            authenticate_button_clicked ();
-        }
-
-        [GtkCallback]
-        private void on_domain_entry_activated () {
-            authenticate_button_clicked ();
-        }
-
-        private void dismiss () {
-            hide ();
-            username_entry.text = "";
-            password_entry.text = "";
-            domain_entry.text = "";
-            delete_local_certificate_switch.set_active (false);
-        }
-
-        private bool hide_when_delete () {
-            cancel_connection ();
-            return true;
+            current_dialog = dialog;
+            dialog.present (window);
+            username.grab_focus_without_selecting ();
         }
     }
 }

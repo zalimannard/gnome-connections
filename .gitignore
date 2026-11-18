@@ -1,5 +1,9 @@
 *.diff
 *.patch
 *.swp
+.flatpak-builder/
 _build/
 .vscode
+
+/subprojects/gtk4-frdp/
+/subprojects/.wraplock

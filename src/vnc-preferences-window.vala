@@ -21,32 +21,41 @@
 
 namespace Connections {
     [GtkTemplate (ui = "/org/gnome/Connections/ui/vnc-preferences.ui")]
-    private class VncPreferencesWindow : Connections.PreferencesWindow {
+    private class VncPreferencesWindow : Adw.PreferencesWindow {
         [GtkChild]
         private unowned Gtk.Entry connection_name_entry;
         [GtkChild]
         private unowned Gtk.Label host_address_label;
         [GtkChild]
-        private unowned BooleanProperty view_only;
+        private unowned Adw.SwitchRow scaling;
         [GtkChild]
-        private unowned BooleanProperty show_local_pointer;
+        private unowned Adw.SwitchRow view_only;
         [GtkChild]
-        private unowned BooleanProperty enable_audio;
+        private unowned Adw.SwitchRow show_local_pointer;
         [GtkChild]
-        private unowned Gtk.ComboBoxText bandwidth_combo;
-        [GtkChild]
-        private unowned Gtk.ComboBoxText scale_mode_combo;
+        private unowned Adw.SwitchRow enable_audio;
 
         public VncPreferencesWindow (Connection connection) {
-            this.connection = connection;
+            set_transient_for (Application.application.main_window);
 
-            bind_widget_property (connection_name_entry, "text", "display_name");
-            bind_widget_property (host_address_label, "label", "uri");
-            bind_widget_property (scale_mode_combo, "active_id", "scale-mode");
-            bind_widget_property (view_only, "active", "view-only");
-            bind_widget_property (enable_audio, "active", "enable_audio");
-            bind_widget_property (show_local_pointer, "active", "show-local-pointer");
-            bind_widget_property (bandwidth_combo, "active_id", "bandwidth");
+            connection.bind_property ("display_name",
+                                      connection_name_entry, "text",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("uri",
+                                      host_address_label, "label",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("scaling",
+                                      scaling, "active",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("view-only",
+                                      view_only, "active",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("enable_audio",
+                                      enable_audio, "active",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
+            connection.bind_property ("show-local-pointer",
+                                      show_local_pointer, "active",
+                                      BindingFlags.BIDIRECTIONAL | BindingFlags.SYNC_CREATE);
         }
     }
 }

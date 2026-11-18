@@ -22,7 +22,7 @@
 using Config;
 
 namespace Connections {
-    private class Application : Gtk.Application {
+    private class Application : Adw.Application {
         public static Application application;
 
         public ListStore model;
@@ -38,6 +38,9 @@ namespace Connections {
             set { settings.set_boolean ("first-run", value); }
         }
 
+        private Connection pending_connection = null;
+        public string latest_screenshot;
+
         construct {
             application_id = Config.APPLICATION_ID;
             windows = new List<Connections.Window> ();
@@ -47,9 +50,9 @@ namespace Connections {
         public Application () {
             application = this;
 
-            flags |= ApplicationFlags.HANDLES_COMMAND_LINE | ApplicationFlags.HANDLES_OPEN;
+            flags |= ApplicationFlags.HANDLES_COMMAND_LINE;
 
-            settings = new GLib.Settings ("org.gnome.Connections");
+            settings = new GLib.Settings (Config.APPLICATION_ID);
 
             var action = new GLib.SimpleAction ("help", null);
             action.activate.connect (show_help);
@@ -62,47 +65,70 @@ namespace Connections {
             action = new GLib.SimpleAction ("quit", null);
             action.activate.connect (quit_app);
             add_action (action);
+
+            set_accels_for_action("app.help", { "F1" });
+            set_accels_for_action("app.quit", { "<Control>q" });
+            set_accels_for_action("win.toggle-fullscreen", { "F11" });
+            set_accels_for_action("win.toggle-search-mode", { "<Control>f" });
+            set_accels_for_action("win.assistant-popdown", { "<Control>n" });
+
+            action = new GLib.SimpleAction ("undo-delete", null);
+            action.activate.connect (() =>
+            {
+                debug ("Connection deletion cancelled by user. Re-adding to view");
+                var conn = pending_connection;
+                pending_connection = null;
+                if (conn != null)
+                {
+                    Application.application.model.insert (0, conn);
+                }
+            });
+            add_action (action);
+
+            action = new GLib.SimpleAction ("open-screenshot", null);
+            action.activate.connect (() =>
+            {
+                debug ("Opening screenshot file");
+                var launcher = new Gtk.FileLauncher (File.new_for_path (latest_screenshot + ".png"));
+                launcher.launch.begin (main_window, null);
+            });
+            add_action (action);
         }
 
         private void show_help () {
-            try {
-                Gtk.show_uri_on_window (main_window,
-                              "help:gnome-connections",
-                              Gtk.get_current_event_time ());
-            } catch (GLib.Error error) {
-                warning ("Failed to display help: %s", error.message);
-            }
+            var launcher = new Gtk.UriLauncher ("help:gnome-connections");
+            launcher.launch.begin (main_window, null);
         }
 
         private void show_about_dialog () {
-            string[] authors = {
+            string[] developers = {
                 "Felipe Borges <felipeborges@gnome.org>"
             };
-            string[] artists = {
+            string[] designers = {
                 "Jakub Steiner <jsteiner@redhat.com>"
             };
 
-            Gtk.show_about_dialog (main_window,
-                                   "artists", artists,
-                                   "authors", authors,
-                                   "translator-credits", _("translator-credits"),
-                                   "comments", _("A remote desktop client for the GNOME desktop environment"),
-                                   "copyright", "\xc2\xa9 2020 Red Hat, Inc.",
-                                   "license-type", Gtk.License.GPL_3_0,
-                                   "program-name", _("Connections"),
-                                   "wrap-license", true,
-                                   "logo-icon-name", application_id,
-                                   "version", Config.VERSION);
+            var about = new Adw.AboutWindow() {
+              designers = designers,
+              developers = developers,
+              translator_credits = _("translator-credits"),
+              copyright = "\xc2\xa9 2020 Red Hat, Inc.",
+              license_type = Gtk.License.GPL_3_0,
+              application_name = _("Connections"),
+              application_icon = application_id,
+              version = Config.VERSION
+            };
+            about.set_transient_for (Application.application.main_window);
+            about.present ();
         }
 
         public override void startup () {
+            set_resource_base_path ("/org/gnome/Connections/");
             base.startup ();
 
             Environment.set_prgname (application_id);
             Gtk.Window.set_default_icon_name (application_id);
 
-            Hdy.init ();
-            Hdy.StyleManager.get_default ().color_scheme = PREFER_DARK;
         }
 
         public override void activate () {
@@ -134,52 +160,29 @@ namespace Connections {
         }
 
         public void add_connection (string uri) {
-            var existing = Database.get_default ().find_connection_by_uri (uri);
-            if (existing != null) {
-                open_connection (existing);
+            var address = RdpConnection.parse_address (uri);
+            if (address == null) {
+                main_window.add_toast (new Adw.Toast (_("Invalid RDP address")));
                 return;
             }
 
-            var connection = Database.get_default ().add_connection (uri);
-            if (connection == null)
-                return;
+            var port = address.get_port () == -1 ? 3389 : address.get_port ();
+            for (uint idx = 0; idx < model.get_n_items (); idx++) {
+                var existing = (Connection) model.get_item (idx);
+                if (existing.protocol == address.get_scheme () && existing.host != null &&
+                    existing.host.ascii_casecmp (address.get_host ()) == 0 && existing.port == port) {
+                    open_connection (existing);
+                    return;
+                }
+            }
 
+            var connection = new RdpConnection.from_uri (address.to_string ());
             model.insert (0, connection);
-
             open_connection (connection);
         }
 
-        public void add_connection_from_file (string file_path) {
-            Connection? connection = null;
-            var mime_type = GLib.ContentType.guess(file_path, null, null);
-
-            switch (mime_type) {
-                case "application/x-vnc":
-                    connection = new VncConnection.from_vnc_file (file_path);
-                    break;
-                default:
-                    warning ( _ ("Couldn’t open file of unknown mime type %s".printf (mime_type)));
-                    break;
-            }
-
-            if (connection == null)
-                return;
-
-            model.insert (0, connection);
-        }
-
         public void remove_connection (Connection connection) {
-            Notification.OKFunc undo = () => {
-                debug ("Connection deletion cancelled by user. Re-adding to view");
-                model.insert (0, connection);
-            };
-
-            Notification.DismissFunc really_remove = () => {
-                debug ("User did not cancel deletion. Deleting now...");
-                connection.disconnect_it ();
-                connection.delete_auth_credentials.begin ();
-                Database.get_default ().delete_connection (connection);
-            };
+            pending_connection = connection;
 
             for (int i = 0; i < model.get_n_items (); i++) {
                 if ((model.get_item (i) as Connection) == connection) {
@@ -191,10 +194,22 @@ namespace Connections {
 
             var message = _("Connection to “%s” has been deleted").printf (connection.display_name != "" && connection.display_name != null ?
                                                                            connection.display_name : connection.uri);
-            main_window.notifications_bar.display_for_action (message,
-                                                              _("Undo"),
-                                                              (owned) undo,
-                                                              (owned) really_remove);
+
+            var toast = new Adw.Toast(message);
+            toast.set_button_label(_("Undo"));
+            toast.set_action_name("app.undo-delete");
+            toast.dismissed.connect(() =>
+            {
+                var conn = pending_connection;
+                if (conn != null)
+                {
+                    debug ("User did not cancel deletion. Deleting now...");
+                    connection.disconnect_it ();
+                    connection.delete_auth_credentials.begin ();
+                    Database.get_default ().delete_connection (connection);
+                }
+            });
+            main_window.add_toast(toast);
         }
 
         public void load_connections () {
@@ -208,23 +223,13 @@ namespace Connections {
             main_window.open_connection (connection);
         }
 
-        public override void open(File[] files, string hint)
-        {
-            activate();
-
-                foreach (var file in files) {
-                    add_connection_from_file(file.get_path());
-                }
-        }
-
         public override void shutdown () {
             base.shutdown ();
 
             for (int idx = 0; idx < model.get_n_items (); idx++) {
                 var connection = (Connection)model.get_item (idx);
 
-                if (connection.connected)
-                    connection.disconnect_it ();
+                connection.disconnect_it ();
             }
         }
 
@@ -237,16 +242,13 @@ namespace Connections {
 
         static bool opt_fullscreen;
         static string[] opt_uris;
-        static string opt_file_import_uri;
         const OptionEntry[] options = {
             { "", 0, 0, GLib.OptionArg.STRING_ARRAY, ref opt_uris, N_ ("URL to connect"), null },
-            { "file", 'F', 0, GLib.OptionArg.FILENAME, ref opt_file_import_uri, N_ ("Open .vnc or .rdp file at the given PATH"), N_ ("PATH") },
             { "fullscreen", 'f', 0, GLib.OptionArg.NONE, ref opt_fullscreen, N_("Open in full screen"), null },
             { null }
         };
         public override int command_line (GLib.ApplicationCommandLine cmdline) {
             opt_uris = null;
-            opt_file_import_uri = null;
             opt_fullscreen = false;
 
             var parameter_string = _("A remote desktop client for the GNOME desktop environment");
@@ -273,15 +275,10 @@ namespace Connections {
             if (opt_uris != null) {
                 var uri = opt_uris[0];
 
-                // TODO: throw a notification if this fails.
                 add_connection (uri);
             }
 
-            if (opt_file_import_uri != null) {
-                add_connection_from_file (opt_file_import_uri);
-            }
-
-            main_window.fullscreened = opt_fullscreen;
+            main_window.fullscreened_mode = opt_fullscreen;
 
             return 0;
         }

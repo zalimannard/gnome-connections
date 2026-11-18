@@ -595,3 +595,57 @@ msgstr "В файле VNC отсутствует ключ «%s»"
 
 #~ msgid "Scaling"
 #~ msgstr "Масштабирование"
+
+msgid "New RDP Connection"
+msgstr "Новое подключение RDP"
+
+msgid "Host name or IP address"
+msgstr "Имя компьютера или IP-адрес"
+
+msgid "Invalid RDP address"
+msgstr "Некорректный адрес RDP"
+
+msgid "Server Certificate Changed"
+msgstr "Сертификат сервера изменился"
+
+msgid "Verify Server Certificate"
+msgstr "Проверьте сертификат сервера"
+
+#, c-format
+msgid "The certificate for “%s” has changed. Check the new fingerprint with the server administrator before connecting."
+msgstr "Сертификат «%s» изменился. Перед подключением сверьте новый отпечаток с администратором сервера."
+
+#, c-format
+msgid "Check the certificate fingerprint for “%s” before trusting this server."
+msgstr "Сверьте отпечаток сертификата «%s», прежде чем доверять этому серверу."
+
+msgid "Previous fingerprint"
+msgstr "Прежний отпечаток"
+
+msgid "Server fingerprint"
+msgstr "Отпечаток сервера"
+
+msgid "Trust and Connect"
+msgstr "Доверять и подключиться"
+
+#, c-format
+msgid "Enter your credentials for “%s”."
+msgstr "Введите данные для входа на «%s»."
+
+msgid "Username"
+msgstr "Имя пользователя"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Domain (optional)"
+msgstr "Домен (необязательно)"
+
+msgid "Remember password"
+msgstr "Запомнить пароль"
+
+msgid "Scale to Fit"
+msgstr "Вписать в окно"
+
+msgid "Could not save screenshot"
+msgstr "Не удалось сохранить снимок экрана"

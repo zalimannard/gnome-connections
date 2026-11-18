@@ -31,7 +31,7 @@ namespace Connections {
 
         protected KeyFile keyfile = new KeyFile ();
         protected string? filename = Path.build_filename (Environment.get_user_config_dir (),
-                                                          "connections.db");
+                                                          "connections%s.db".printf (Config.PROFILE));
 
         private void load_keyfile () {
             try {
@@ -129,6 +129,8 @@ namespace Connections {
                 keyfile.set_boolean (connection.uuid, property_name, value.get_boolean ());
             else if (value.type () == typeof (int))
                 keyfile.set_integer (connection.uuid, property_name, value.get_int ());
+            else if (value.type () == typeof (uint))
+                keyfile.set_uint64 (connection.uuid, property_name, value.get_uint ());
             else if (value.type () == typeof (uint64))
                 keyfile.set_uint64 (connection.uuid, property_name, value.get_uint64 ());
             else if (value.type () == typeof (int64))
@@ -163,9 +165,9 @@ namespace Connections {
             Connection? connection = null;
             var protocol = get_string (uuid, "protocol");
             switch (protocol) {
-                case "vnc":
-                    connection = new VncConnection (uuid);
-                    break;
+                //  case "vnc": TODO
+                //      connection = new VncConnection (uuid);
+                //      break;
                 case "rdp":
                     connection = new RdpConnection (uuid);
                     break;
@@ -184,53 +186,6 @@ namespace Connections {
                 return null;
 
             load_properties (connection);
-
-            return connection;
-        }
-
-        public Connection? find_connection_by_uri (string _uri) {
-            try {
-                var address = GLib.Uri.parse (_uri, UriFlags.NONE);
-                var protocol = address.get_scheme ();
-                var host = address.get_host ();
-                var port = address.get_port ();
-
-                foreach (var connection in get_connections ()) {
-                    if (connection.protocol == protocol &&
-                        connection.host == host &&
-                        (port == -1 || connection.port == port)) {
-                        return connection;
-                    }
-                }
-            } catch (UriError e) {
-                warning ("Failed to parse URI: %s (%s)", _uri, e.message);
-            }
-
-            return null;
-        }
-
-        public Connection add_connection (string _uri) {
-            Connection? connection = null;
-
-            var uri = Xml.URI.parse (_uri);
-            switch (uri.scheme) {
-                case "vnc":
-                    connection = new VncConnection.from_uri (_uri);
-                    break;
-                case "rdp":
-                    connection = new RdpConnection.from_uri (_uri);
-                    break;
-                #if HAS_SPICE
-                case "spice":
-                    connection = new SpiceConnection.from_uri (_uri);
-                    break;
-                #endif
-                default:
-                    debug ("Failed to add '%s': unknown protocol", _uri);
-                    break;
-            }
-
-            connection.save ();
 
             return connection;
         }

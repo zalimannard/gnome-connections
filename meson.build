@@ -1,6 +1,6 @@
 project('gnome-connections', ['c', 'vala'],
           version: '51.0',
-    meson_version: '>= 0.59.0',
+    meson_version: '>= 0.62.0',
   default_options: [ 'warning_level=2',
                    ],
 )
@@ -10,7 +10,7 @@ i18n = import('i18n')
 valac = meson.get_compiler ('vala')
 gnome = import('gnome')
 
-src_dir = join_paths (meson.source_root (), 'src')
+src_dir = join_paths (meson.project_source_root (), 'src')
 locale_dir = join_paths (get_option ('prefix'), get_option ('localedir'))
 
 conf = configuration_data ()
@@ -32,36 +32,35 @@ conf.set_quoted ('APPLICATION_ID', application_id)
 connections_deps = [
   valac.find_library ('config', dirs: src_dir),
   cc.find_library('m'),
-  dependency('gio-2.0', version: '>= 2.50'),
-  dependency('gtk+-3.0', version: '>= 3.22'),
-  dependency('gtk-vnc-2.0', version: '> 0.4.4'),
-  dependency('gvncpulse-1.0'),
-  dependency('libhandy-1', version: '>= 1.6.0'),
+  dependency('gio-2.0', version: '>= 2.66'),
+  dependency('gtk4', version: '>= 4.14'),
+  # dependency('gtk-vnc-2.0', version: '> 0.4.4'), TODO
+  # dependency('gvncpulse-1.0'),
+  dependency('libadwaita-1', version: '>= 1.5'),
   dependency ('libxml-2.0', version: '>= 2.7.8'),
   dependency ('libsecret-1'),
 ]
 
-gtk_frdp_dep = dependency('gtk-frdp-0.2', required: false)
-if gtk_frdp_dep.found()
-  connections_deps += gtk_frdp_dep
-else
-  gtk_frdp_dep = subproject('gtk-frdp', default_options: [
-    'package_subdir=' + meson.project_name()
-  ])
+gtk4_frdp = subproject('gtk4-frdp', default_options: [
+  'introspection=false',
+  'tests=false',
+  'private_libdir=' + meson.project_name(),
+])
+connections_deps += [
+  gtk4_frdp.get_variable('gtk4_frdp_dep'),
+  valac.find_library('gtk4-frdp-4.0', dirs: src_dir),
+]
 
-  connections_deps += gtk_frdp_dep.get_variable('gtk_frdp_vapi')
-endif
-
-spice_dep = dependency ('spice-client-gtk-3.0', required: false)
-spice_vala_dep = valac.find_library ('spice-client-gtk-3.0', required: false)
-spice_dep_found = spice_dep.found() and spice_vala_dep.found()
-conf.set10('HAS_SPICE', spice_dep_found)
-if spice_dep_found
-  connections_deps += [
-    spice_dep,
-    spice_vala_dep,
-  ]
-endif
+# spice_dep = dependency ('spice-client-gtk-3.0', required: false) TODO
+# spice_vala_dep = valac.find_library ('spice-client-gtk-3.0', required: false)
+# spice_dep_found = spice_dep.found() and spice_vala_dep.found()
+conf.set10('HAS_SPICE', false) # spice_dep_found)
+# if spice_dep_found
+#   connections_deps += [
+#     spice_dep,
+#     spice_vala_dep,
+#   ]
+# endif
 
 config_h = declare_dependency (
   sources: vcs_tag (
@@ -80,7 +79,9 @@ connections_deps += config_h
 config_h_dir = include_directories ('.')
 
 subdir('data')
-subdir('help')
+if get_option('help')
+  subdir('help')
+endif
 subdir('src')
 subdir('po')
 

@@ -188,6 +188,10 @@ namespace Connections {
             }
         }
 
+        public bool send_ctrl_alt (uint keyval) {
+            return display.send_ctrl_alt (keyval);
+        }
+
         private void on_rdp_auth_credential_cb () {
             var window = Application.application.main_window;
             if (disconnecting || window == null) {

@@ -48,6 +48,39 @@
     </section>
   </menu>
 
+  <menu id="remote_keys_menu">
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + Del</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">Delete</attribute>
+    </item>
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + Backspace</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">BackSpace</attribute>
+    </item>
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + F1</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">F1</attribute>
+    </item>
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + F2</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">F2</attribute>
+    </item>
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + F3</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">F3</attribute>
+    </item>
+    <item>
+      <attribute name="label" translatable="yes">Ctrl + Alt + F7</attribute>
+      <attribute name="action">display.send-keys</attribute>
+      <attribute name="target">F7</attribute>
+    </item>
+  </menu>
+
   <template class="ConnectionsWindow" parent="AdwApplicationWindow">
     <property name="default-width">800</property>
     <property name="default-height">480</property>
@@ -141,6 +174,13 @@
                             <property name="icon-name">system-shutdown-symbolic</property>
                             <property name="tooltip-text" translatable="yes">Disconnect</property>
                             <signal name="clicked" handler="disconnect_button_clicked"/>
+                          </object>
+                        </child>
+                        <child type="end">
+                          <object class="GtkMenuButton" id="send_keys_button">
+                            <property name="icon-name">input-keyboard-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Send Key Combination</property>
+                            <property name="menu-model">remote_keys_menu</property>
                           </object>
                         </child>
                       </object>

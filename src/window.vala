@@ -46,6 +46,8 @@ namespace Connections {
         private unowned Adw.ToolbarView remote_toolbar;
         [GtkChild]
         private unowned DisplayView display_view;
+        [GtkChild]
+        private unowned Gtk.MenuButton send_keys_button;
 
         [GtkChild]
         private unowned Gtk.MenuButton new_button;
@@ -75,6 +77,7 @@ namespace Connections {
             {"take_screenshot", take_screenshot_activated},
             {"fullscreen", fullscreen_activated},
             {"properties", properties_activated},
+            {"send-keys", send_keys_activated, "s"},
         };
 
         public Window (Adw.Application app) {
@@ -83,6 +86,7 @@ namespace Connections {
             var action_group = new GLib.SimpleActionGroup ();
             action_group.add_action_entries (action_entries, this);
             this.insert_action_group ("display", action_group);
+            display_view.bind_property ("session-visible", send_keys_button, "sensitive", BindingFlags.SYNC_CREATE);
 
             empty_view.icon_name = "%s-symbolic".printf (app.application_id);
 
@@ -205,6 +209,16 @@ namespace Connections {
 
         private void properties_activated () {
             Application.application.main_window.show_preferences_window (connection);
+        }
+
+        private void send_keys_activated (SimpleAction action, Variant? parameter) {
+            var rdp = connection as RdpConnection;
+            if (navigation_view.get_visible_page () != display_page || rdp == null || !rdp.connected)
+                return;
+
+            var keyval = Gdk.keyval_from_name (parameter.get_string ());
+            if (!rdp.send_ctrl_alt (keyval))
+                add_toast (new Adw.Toast (_("Could not send key combination")));
         }
 
         private void take_screenshot_activated () {

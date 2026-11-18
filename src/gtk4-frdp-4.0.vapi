@@ -6,6 +6,7 @@ namespace GtkFrdp {
         public Display ();
         public void open_host (string host, uint port);
         public void close ();
+        public bool send_ctrl_alt (uint keyval);
         public void authenticate_finish (string? username, string? password, string? domain);
         public void certificate_verify_ex_finish (uint verification);
         public void certificate_change_verify_ex_finish (uint verification);

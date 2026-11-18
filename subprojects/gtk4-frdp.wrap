@@ -2,4 +2,4 @@
 url = https://github.com/mfat/gtk4-frdp.git
 revision = 2f9e22e95c4e1122ac5213ba53f93a420a7de754
 depth = 1
-diff_files = gtk4-frdp/display-resize.patch
+diff_files = gtk4-frdp/display-resize.patch, gtk4-frdp/send-keys.patch

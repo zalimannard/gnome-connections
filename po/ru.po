@@ -685,3 +685,9 @@ msgstr "Руководство GNOME Connections"
 
 msgid "Close"
 msgstr "Закрыть"
+
+msgid "Send Key Combination"
+msgstr "Отправить комбинацию клавиш"
+
+msgid "Could not send key combination"
+msgstr "Не удалось отправить комбинацию клавиш"

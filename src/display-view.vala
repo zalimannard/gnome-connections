@@ -41,7 +41,13 @@ namespace Connections {
 
         private ulong show_display_id;
 
+        public bool session_visible {
+            get { return stack.visible_child_name == "display"; }
+        }
+
         construct {
+            stack.notify["visible-child-name"].connect (() => notify_property ("session-visible"));
+
             var motion_controller = new Gtk.EventControllerMotion();
             motion_controller.motion.connect(on_motion);
             add_controller(motion_controller);

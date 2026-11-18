@@ -1,0 +1,99 @@
+--- a/src/frdp-display.h
++++ b/src/frdp-display.h
+@@ -68,6 +68,10 @@
+ void       frdp_display_close     (FrdpDisplay *display);
+
+ GTK4_FRDP_EXPORT
++gboolean   frdp_display_send_ctrl_alt (FrdpDisplay *display,
++                                       guint        keyval);
++
++GTK4_FRDP_EXPORT
+ void       frdp_display_set_scaling (FrdpDisplay *display,
+                                      gboolean     scaling);
+
+--- a/src/frdp-display.c
++++ b/src/frdp-display.c
+@@ -966,6 +966,25 @@
+ }
+
+ /**
++ * frdp_display_send_ctrl_alt:
++ * @display: the RDP display widget
++ * @keyval: a GDK key value for Delete, BackSpace, F1, F2, F3 or F7
++ *
++ * Sends Ctrl+Alt and the specified key to the remote desktop.
++ * Call from the GTK main thread.
++ *
++ * Returns: whether the key combination was sent
++ */
++gboolean
++frdp_display_send_ctrl_alt (FrdpDisplay *display,
++                            guint        keyval)
++{
++  FrdpDisplayPrivate *priv = frdp_display_get_instance_private (display);
++
++  return priv->session != NULL && frdp_session_send_ctrl_alt (priv->session, keyval);
++}
++
++/**
+  * frdp_display_set_scaling:
+  * @display: (transfer none): the RDP display widget
+  * @scaling: TRUE to scale the desktop to fit, FALSE otherwise
+--- a/src/frdp-session.h
++++ b/src/frdp-session.h
+@@ -97,6 +97,9 @@
+                                           guint                 keycode,
+                                           gboolean              pressed);
+
++gboolean     frdp_session_send_ctrl_alt  (FrdpSession          *self,
++                                          guint                 keyval);
++
+ void         frdp_session_snapshot       (FrdpSession          *self,
+                                           GtkSnapshot          *snapshot,
+                                           int                   width,
+--- a/src/frdp-session.c
++++ b/src/frdp-session.c
+@@ -2251,3 +2251,43 @@
+        (virtual_scan_code != RDP_SCANCODE_LWIN && virtual_scan_code != RDP_SCANCODE_RWIN)))
+     freerdp_input_send_keyboard_event_ex (input, pressed, FALSE, virtual_scan_code);
+ }
++
++gboolean
++frdp_session_send_ctrl_alt (FrdpSession *self,
++                            guint        keyval)
++{
++  FrdpSessionPrivate *priv = self->priv;
++  guint32             scancode;
++
++  if (!priv->is_connected || priv->freerdp_session == NULL ||
++      g_atomic_int_get (&priv->closing))
++    return FALSE;
++
++  switch (keyval) {
++  case GDK_KEY_Delete:    scancode = RDP_SCANCODE_DELETE;    break;
++  case GDK_KEY_BackSpace: scancode = RDP_SCANCODE_BACKSPACE; break;
++  case GDK_KEY_F1:        scancode = RDP_SCANCODE_F1;        break;
++  case GDK_KEY_F2:        scancode = RDP_SCANCODE_F2;        break;
++  case GDK_KEY_F3:        scancode = RDP_SCANCODE_F3;        break;
++  case GDK_KEY_F7:        scancode = RDP_SCANCODE_F7;        break;
++  default: return FALSE;
++  }
++
++  rdpInput *input = priv->freerdp_session->context->input;
++  const guint32 keys[] = { RDP_SCANCODE_LCONTROL, RDP_SCANCODE_LMENU, scancode };
++  guint pressed = 0;
++
++  while (pressed < G_N_ELEMENTS (keys) &&
++         freerdp_input_send_keyboard_event_ex (input, TRUE, FALSE, keys[pressed]))
++    pressed++;
++
++  gboolean sent = pressed == G_N_ELEMENTS (keys);
++
++  while (pressed > 0) {
++    pressed--;
++    if (!freerdp_input_send_keyboard_event_ex (input, FALSE, FALSE, keys[pressed]))
++      sent = FALSE;
++  }
++
++  return sent;
++}

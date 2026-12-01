@@ -1,0 +1,116 @@
+--- a/src/frdp-display.c
++++ b/src/frdp-display.c
+@@ -214,33 +214,54 @@
+   }
+ }
+ 
+-static void
+-frdp_display_button (GtkGestureClick *gesture,
+-                     double           x,
+-                     double           y,
+-                     gboolean         pressed,
+-                     gpointer         user_data)
++static gboolean
++frdp_display_button (FrdpDisplay *self,
++                     guint        button,
++                     double       x,
++                     double       y,
++                     gboolean     pressed)
+ {
+-  FrdpDisplay *self = FRDP_DISPLAY (user_data);
+   FrdpDisplayPrivate *priv = frdp_display_get_instance_private (self);
+-  guint16 flags;
+-
+-  if (pressed)
+-    gtk_widget_grab_focus (GTK_WIDGET (self));
++  guint16 flags = button_flags (button);
+ 
+-  if (!frdp_display_is_initialized (self))
+-    return;
+-
+-  flags = button_flags (gtk_gesture_single_get_current_button (GTK_GESTURE_SINGLE (gesture)));
+-  if (flags == 0)
+-    return;
++  if (flags == 0 || !frdp_display_is_initialized (self))
++    return FALSE;
+ 
+-  if (pressed)
++  if (pressed) {
++    gtk_widget_grab_focus (GTK_WIDGET (self));
+     flags |= FRDP_MOUSE_EVENT_DOWN;
++  }
+ 
+   priv->last_x = x;
+   priv->last_y = y;
+   frdp_session_mouse_event (priv->session, flags, x, y);
++  return TRUE;
++}
++
++static gboolean
++frdp_display_pointer_event (GtkEventControllerLegacy *controller,
++                            GdkEvent                 *event,
++                            FrdpDisplay              *self)
++{
++  GdkEventType type = gdk_event_get_event_type (event);
++  GtkNative *native;
++  graphene_point_t point, local;
++  double x, y, offset_x, offset_y;
++
++  if (type != GDK_BUTTON_PRESS && type != GDK_BUTTON_RELEASE)
++    return GDK_EVENT_PROPAGATE;
++
++  native = gtk_native_get_for_surface (gdk_event_get_surface (event));
++  if (native == NULL || !gdk_event_get_position (event, &x, &y))
++    return GDK_EVENT_PROPAGATE;
++
++  gtk_native_get_surface_transform (native, &offset_x, &offset_y);
++  graphene_point_init (&point, x - offset_x, y - offset_y);
++  if (!gtk_widget_compute_point (GTK_WIDGET (native), GTK_WIDGET (self), &point, &local))
++    return GDK_EVENT_PROPAGATE;
++
++  return frdp_display_button (self, gdk_button_event_get_button (event),
++                              local.x, local.y, type == GDK_BUTTON_PRESS);
+ }
+ 
+ static void
+@@ -250,7 +271,7 @@
+                       double           y,
+                       gpointer         user_data)
+ {
+-  frdp_display_button (gesture, x, y, TRUE, user_data);
++  frdp_display_button (FRDP_DISPLAY (user_data), GDK_BUTTON_PRIMARY, x, y, TRUE);
+ }
+ 
+ static void
+@@ -260,7 +281,7 @@
+                        double           y,
+                        gpointer         user_data)
+ {
+-  frdp_display_button (gesture, x, y, FALSE, user_data);
++  frdp_display_button (FRDP_DISPLAY (user_data), GDK_BUTTON_PRIMARY, x, y, FALSE);
+ }
+ 
+ static gboolean
+@@ -861,7 +882,7 @@
+ frdp_display_init (FrdpDisplay *self)
+ {
+   FrdpDisplayPrivate *priv = frdp_display_get_instance_private (self);
+-  GtkEventController *key, *motion, *scroll;
++  GtkEventController *key, *motion, *pointer, *scroll;
+   GtkGesture *click;
+ 
+   gtk_widget_set_focusable (GTK_WIDGET (self), TRUE);
+@@ -879,8 +900,12 @@
+   g_signal_connect (motion, "leave", G_CALLBACK (frdp_display_leave), self);
+   gtk_widget_add_controller (GTK_WIDGET (self), motion);
+ 
++  pointer = gtk_event_controller_legacy_new ();
++  g_signal_connect (pointer, "event", G_CALLBACK (frdp_display_pointer_event), self);
++  gtk_widget_add_controller (GTK_WIDGET (self), pointer);
++
+   click = gtk_gesture_click_new ();
+-  gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), 0); /* all buttons */
++  gtk_gesture_single_set_touch_only (GTK_GESTURE_SINGLE (click), TRUE);
+   g_signal_connect (click, "pressed", G_CALLBACK (frdp_display_pressed), self);
+   g_signal_connect (click, "released", G_CALLBACK (frdp_display_released), self);
+   gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (click));

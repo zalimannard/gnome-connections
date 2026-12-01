@@ -2,7 +2,7 @@
 
 A remote desktop client for the GNOME desktop environment.
 
-<img src="https://gitlab.gnome.org/GNOME/gnome-connections/-/raw/master/data/screenshot.png" width="800"/>
+![A dark GNOME Connections window with the keyboard shortcut menu open during a local RDP session.](docs/screenshots/overview.png)
 
 ## Goals
 
